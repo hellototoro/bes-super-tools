@@ -1,0 +1,1250 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #e4e2e6 100%);
+    padding: 0;
+    margin: 0;
+    min-height: 100vh;
+    overflow: hidden;
+}
+
+/* 默认禁止页面文本被鼠标选中 */
+body,
+body * {
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* 仅允许输入区和输出区文本选中 */
+input,
+textarea,
+#output,
+#output *,
+#terminal,
+#terminal * {
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.container {
+    max-width: 100%;
+    margin: 0;
+    background: white;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 10px 20px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+}
+
+.window-drag-region {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    cursor: default;
+}
+header h1 {
+    font-size: 20px;
+    font-weight: 600;
+    margin: 0;
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.tabs {
+    display: flex;
+    gap: 8px;
+    position: absolute;
+    left: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 2;
+}
+
+.window-controls {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    transform: translateY(-50%);
+    height: 28px;
+    display: flex;
+    gap: 1px;
+    z-index: 2;
+}
+
+.window-control-btn {
+    width: 34px;
+    height: 28px;
+    border: none;
+    background: transparent;
+    color: #ffffff;
+    cursor: pointer;
+    font-size: 13px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    transition: background-color 0.15s ease;
+}
+
+.window-control-btn:hover {
+    background: rgba(255, 255, 255, 0.22);
+}
+
+.window-control-btn:active {
+    background: rgba(255, 255, 255, 0.34);
+}
+
+.window-control-btn-close:hover {
+    background: #e81123;
+}
+
+.window-control-btn-close:active {
+    background: #c50f1f;
+}
+
+.tab-btn {
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+    border: none;
+    padding: 6px 16px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.3s;
+}
+
+.tab-btn:hover {
+    background: rgba(255, 255, 255, 0.3);
+}
+
+.tab-btn.active {
+    background: white;
+    color: #667eea;
+}
+
+.tab-content {
+    display: none;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+.tab-content.tab-slide-in-right {
+    animation: tabSlideInRight 0.24s ease;
+}
+
+.tab-content.tab-slide-in-left {
+    animation: tabSlideInLeft 0.24s ease;
+}
+
+@keyframes tabSlideInRight {
+    from {
+        transform: translateX(24px);
+    }
+
+    to {
+        transform: translateX(0);
+    }
+}
+
+@keyframes tabSlideInLeft {
+    from {
+        transform: translateX(-24px);
+    }
+
+    to {
+        transform: translateX(0);
+    }
+}
+
+main#flash-page {
+    padding: 15px;
+    display: grid;
+    grid-template-columns: minmax(360px, 420px) minmax(560px, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 12px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+main#terminal-page.active {
+    display: flex !important;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 15px;
+    max-height: none;
+}
+
+main#adb-page.active {
+    display: flex !important;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 15px;
+    max-height: none;
+}
+
+/* 左栏 */
+.left-panel {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px;
+    overflow-y: auto;
+    min-height: 0;
+    max-height: 100%;
+    min-width: 0;
+}
+
+/* 右栏 */
+.right-panel {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px;
+    overflow-y: auto;
+    min-height: 0;
+    max-height: 100%;
+    min-width: 0;
+}
+
+.config-section {
+    padding: 12px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    flex-shrink: 0;
+    min-width: 0;
+}
+
+.config-section h2 {
+    font-size: 16px;
+    color: #333;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid #667eea;
+}
+
+/* 让文件配置和输出日志占据剩余空间 */
+.config-section.file-config {
+    flex: 0 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-height: 500px;
+    overflow: hidden;
+}
+
+.config-section.file-status {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-height: 300px;
+    overflow: hidden;
+}
+
+.config-section.bluetooth-info-section {
+    flex: 0 0 auto;
+    max-height: 230px;
+}
+
+.config-section.bluetooth-info-section .bluetooth-info-config {
+    background: white;
+    border: none;
+    border-radius: 6px;
+}
+
+.config-section.progress-section {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-height: 180px;
+    overflow: hidden;
+}
+
+.progress-list {
+    flex: 1;
+    padding: 8px;
+    background: white;
+    border-radius: 6px;
+    max-height: 150px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.progress-item {
+    border: 1px solid #e5e7eb;
+    border-left: 4px solid #667eea;
+    border-radius: 6px;
+    padding: 8px 10px;
+    background: #f9fafb;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.progress-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.progress-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.progress-port {
+    font-weight: 700;
+    color: #333;
+}
+
+.progress-status {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #eceff4;
+    color: #6c757d;
+}
+
+.progress-status.status-wait {
+    background: #eceff4;
+    color: #6c757d;
+}
+
+.progress-status.status-running {
+    background: #fff3cd;
+    color: #856404;
+}
+
+.progress-status.status-success {
+    background: #d4edda;
+    color: #155724;
+}
+
+.progress-status.status-error {
+    background: #f8d7da;
+    color: #721c24;
+}
+
+.progress-status.status-stopped {
+    background: #ffe8cc;
+    color: #d9480f;
+}
+
+.progress-bar {
+    height: 8px;
+    background: #e9ecef;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #86eab6 0%, #03f560 100%);
+    transition: width 0.2s ease-out;
+}
+
+.progress-bar.indeterminate {
+    position: relative;
+}
+
+.progress-bar.indeterminate .progress-fill {
+    width: 100%;
+    background-size: 200% 100%;
+    animation: progressIndeterminate 1.2s linear infinite;
+}
+
+@keyframes progressIndeterminate {
+    0% {
+        background-position: 200% 0;
+    }
+
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+.progress-percent {
+    font-weight: 700;
+    color: #111;
+    min-width: 44px;
+    text-align: right;
+}
+
+.config-section.output-section {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 320px;
+}
+
+.config-section.file-config .form-group {
+    flex-shrink: 0;
+}
+
+.config-section.file-config .files-list {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 150px;
+    max-height: 400px;
+}
+
+.config-section.output-section .output-panel {
+    flex: 1;
+    overflow-y: auto;
+}
+
+.form-group {
+    margin-bottom: 10px;
+}
+
+.file-config .section-title-row,
+.output-section .section-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid #667eea;
+}
+
+.file-config .section-title-row h2,
+.output-section .section-title-row h2 {
+    margin: 0;
+    padding: 0;
+    border-bottom: none;
+}
+
+.file-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 8px;
+}
+
+.file-config .section-title-row .file-actions {
+    margin-bottom: 0;
+}
+
+.form-group label {
+    display: block;
+    font-weight: 600;
+    color: #555;
+    margin-bottom: 5px;
+    font-size: 13px;
+}
+
+.input-group {
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+}
+
+.input-group input[type="text"],
+.input-group input[type="number"] {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 10px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    font-size: 13px;
+    transition: border-color 0.3s;
+}
+
+.input-group input:focus {
+    outline: none;
+    border-color: #667eea;
+}
+
+.btn {
+    padding: 6px 14px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.2s;
+    white-space: nowrap;
+}
+
+.btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.15);
+}
+
+.btn-primary {
+    background: #667eea;
+    color: white;
+}
+
+.btn-primary:hover {
+    background: #5568d3;
+}
+
+.btn-secondary {
+    background: #6c757d;
+    color: white;
+}
+
+.btn-secondary:hover {
+    background: #5a6268;
+}
+
+.btn-success {
+    background: #28a745;
+    color: white;
+}
+
+.btn-success:hover {
+    background: #218838;
+}
+
+.btn-danger {
+    background: #dc3545;
+    color: white;
+}
+
+.btn-danger:hover {
+    background: #c82333;
+}
+
+.btn-large {
+    padding: 10px 30px;
+    font-size: 16px;
+}
+
+.hint {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    color: #666;
+    line-height: 1.4;
+}
+
+.files-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 2px;
+    overflow-x: hidden;
+    max-height: 420px;
+}
+
+.file-item {
+    background: inherit;
+    padding: 1px;
+    border-radius: 5px;
+    border: 0px solid transparent;
+    min-width: 0;
+    width: 100%;
+    display: flex;
+    align-items: start;
+    gap: 8px;
+}
+
+.file-item .file-checkbox {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    margin: 0;
+    margin-top: 4px;
+    flex-shrink: 0;
+}
+
+.file-item .file-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.file-item label {
+    display: block;
+    font-weight: 600;
+    color: #555;
+    margin-bottom: 5px;
+    font-size: 12px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.file-item .input-group {
+    gap: 4px;
+    width: 100%;
+}
+
+.file-item .input-group .hint {
+    color: #667eea;
+    font-size: 11px;
+    font-style: italic;
+    margin-left: 8px;
+}
+
+.file-item .input-group input {
+    font-size: 11px;
+    padding: 5px 8px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.btn-select-file {
+    padding: 5px 10px;
+    background: #667eea;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    transition: all 0.2s;
+    white-space: nowrap;
+}
+
+.btn-select-file:hover {
+    background: #5568d3;
+    transform: translateY(-1px);
+}
+
+.flash-controls {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    padding: 10px;
+}
+
+.output-panel {
+    background: #1e1e1e;
+    color: #d4d4d4;
+    padding: 10px;
+    border-radius: 6px;
+    font-family: 'Consolas', 'Monaco', monospace;
+    font-size: 12px;
+    line-height: 1.4;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: hidden;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+}
+
+.output-panel:empty::before {
+    content: "等待输出...";
+    color: #666;
+}
+
+.output-panel > div {
+    max-width: 100%;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+/* 端口下拉框 */
+.port-dropdown {
+    position: relative;
+    flex: 1;
+    margin-left: 8px;
+}
+
+#port-dropdown-toggle {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    text-align: left;
+}
+
+.dropdown-arrow {
+    margin-left: 8px;
+    font-size: 10px;
+}
+
+.ports-dropdown-menu {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    margin-top: 4px;
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    max-height: 280px;
+    overflow-y: auto;
+    z-index: 1000;
+}
+
+.ports-dropdown-menu.show {
+    display: block;
+}
+
+.dropdown-empty {
+    padding: 12px;
+    text-align: center;
+    color: #666;
+    font-size: 12px;
+}
+
+.dropdown-divider {
+    height: 1px;
+    background: #e0e0e0;
+    margin: 4px 0;
+}
+
+.port-item {
+    padding: 8px 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 12px;
+}
+
+.port-item:hover {
+    background: #f5f5f5;
+}
+
+.port-select-all {
+    background: #f8f9fa;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.port-select-all:hover {
+    background: #e9ecef;
+}
+
+.port-item label {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    margin: 0;
+    font-weight: normal;
+    width: 100%;
+}
+
+.port-item input[type="checkbox"] {
+    margin-right: 8px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.port-item span {
+    flex: 1;
+}
+
+/* 滚动条样式 */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #888;
+    border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #555;
+}
+
+/* 串口终端页面样式 */
+.terminal-container {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    gap: 10px;
+}
+
+.terminal-config {
+    background: #f8f9fa;
+    padding: 12px;
+    border-radius: 8px;
+    flex-shrink: 0;
+}
+
+.config-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+}
+
+.config-row:last-child {
+    margin-bottom: 0;
+}
+
+.config-row label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #555;
+    margin: 0;
+}
+
+.port-select,
+.baudrate-select,
+#term-databits,
+#term-stopbits,
+#term-parity {
+    padding: 6px 10px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    font-size: 13px;
+    background: white;
+    cursor: pointer;
+}
+
+.port-select {
+    min-width: 150px;
+}
+
+.baudrate-select {
+    min-width: 120px;
+}
+
+.checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    color: #555;
+    cursor: pointer;
+    margin: 0;
+    font-weight: normal;
+    align-items: flex-end;
+}
+
+.checkbox-label input[type="checkbox"] {
+    cursor: pointer;
+}
+
+.terminal-display {
+    flex: 1;
+    background: #000;
+    border-radius: 8px;
+    overflow: hidden;
+    padding: 8px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+}
+
+.terminal-filter-bar,
+.terminal-search-box {
+    background: #2d2d2d;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.terminal-filter-bar {
+    border-radius: 6px;
+    margin-bottom: 8px;
+}
+
+.terminal-search-box {
+    border-radius: 6px 6px 0 0;
+}
+
+.search-input {
+    flex: 1;
+    min-width: 200px;
+    padding: 6px 10px;
+    border: 1px solid #555;
+    border-radius: 4px;
+    background: #1e1e1e;
+    color: #fff;
+    font-size: 13px;
+}
+
+.search-input:focus {
+    outline: none;
+    border-color: #0d6efd;
+}
+
+.terminal-search-box .btn-sm {
+    padding: 4px 10px;
+    font-size: 14px;
+    min-width: 32px;
+}
+
+.terminal-search-box .checkbox-label {
+    color: #ccc;
+    font-size: 12px;
+}
+
+.terminal-filter-bar .checkbox-label {
+    color: #ccc;
+    font-size: 12px;
+}
+
+.terminal-filter-input {
+    min-width: 260px;
+}
+
+.terminal-filter-status {
+    margin-left: auto;
+    font-size: 12px;
+    color: #b6becb;
+    white-space: nowrap;
+}
+
+#terminal {
+    width: 100%;
+    height: 100%;
+}
+
+.terminal-send {
+    background: #f8f9fa;
+    padding: 12px;
+    border-radius: 8px;
+    flex-shrink: 0;
+}
+
+.send-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.send-input {
+    flex: 1;
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    font-size: 13px;
+}
+
+.send-input:focus {
+    outline: none;
+    border-color: #667eea;
+}
+
+.send-mode-select {
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    font-size: 13px;
+    background: white;
+    cursor: pointer;
+}
+
+/* Factory Info 配置样式 */
+.bluetooth-info-config {
+    padding: 12px;
+    border-radius: 6px;
+}
+
+.config-section.bluetooth-info-section .bluetooth-info-config {
+    background: transparent;
+    padding: 0;
+    border: none;
+}
+
+.file-item .bluetooth-info-config {
+    background: #f8f9fa;
+    border: 1px solid #e0e0e0;
+    margin-top: 8px;
+}
+
+.bluetooth-info-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.bluetooth-info-row:last-of-type {
+    margin-bottom: 0;
+}
+
+.bluetooth-info-row label {
+    min-width: 90px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #555;
+    margin: 0;
+}
+
+.bluetooth-info-row input[type="text"] {
+    flex: 1;
+    padding: 6px 10px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 12px;
+    font-family: 'Consolas', 'Monaco', monospace;
+}
+
+.bluetooth-info-row input[type="text"]:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
+}
+
+.bluetooth-info-row .input-group {
+    display: flex;
+    gap: 6px;
+    flex: 1;
+}
+
+.bluetooth-info-row .btn-small {
+    padding: 4px 10px;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+/* ADB 客户端页面 */
+.adb-container {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    max-height: none;
+}
+
+.adb-config-section,
+.adb-command-section {
+    flex: 0 0 auto;
+}
+
+.adb-output-section {
+    flex: 1;
+    min-height: 240px;
+    display: flex;
+    flex-direction: column;
+}
+
+.adb-output-panel {
+    flex: 1;
+    background: #111418;
+    color: #dbe4ee;
+    border-radius: 6px;
+    padding: 10px;
+    overflow-y: auto;
+    font-family: 'Consolas', 'Monaco', monospace;
+    font-size: 12px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.adb-output-panel:empty::before {
+    content: "等待 ADB 输出...";
+    color: #637182;
+}
+
+.adb-output-line.info {
+    color: #7db8ff;
+}
+
+.adb-output-line.success {
+    color: #7ae582;
+}
+
+.adb-output-line.warning {
+    color: #ffbe64;
+}
+
+.adb-output-line.error {
+    color: #ff7b7b;
+}
+
+.adb-output-line.command {
+    color: #ffd54f;
+}
+
+.adb-output-line.output {
+    color: #dbe4ee;
+}
+
+/* 自定义弹窗 */
+.app-dialog-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 5000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(18, 22, 34, 0.34);
+    backdrop-filter: blur(4px);
+    opacity: 0;
+    transition: opacity 0.16s ease;
+}
+
+.app-dialog-overlay.show {
+    opacity: 1;
+}
+
+.app-dialog-panel {
+    width: min(560px, 92vw);
+    border-radius: 14px;
+    border: 1px solid rgba(116, 102, 180, 0.24);
+    background:
+        radial-gradient(circle at 14% 0%, rgba(109, 126, 235, 0.18), transparent 48%),
+        linear-gradient(160deg, #ffffff, #f4f6fb 72%);
+    box-shadow:
+        0 20px 45px rgba(30, 24, 55, 0.28),
+        0 2px 0 rgba(255, 255, 255, 0.75) inset;
+    overflow: hidden;
+    transform: translateY(10px) scale(0.985);
+    transition: transform 0.16s ease;
+}
+
+.app-dialog-overlay.show .app-dialog-panel {
+    transform: translateY(0) scale(1);
+}
+
+.app-dialog-overlay.closing {
+    opacity: 0;
+}
+
+.app-dialog-overlay.closing .app-dialog-panel {
+    transform: translateY(8px) scale(0.985);
+}
+
+.app-dialog-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 18px 12px;
+}
+
+.app-dialog-badge {
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    background: linear-gradient(140deg, #5a72ef, #7c63e0);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 6px 18px rgba(90, 114, 239, 0.35);
+}
+
+.app-dialog-title {
+    margin: 0;
+    color: #2a2f42;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
+
+.app-dialog-body {
+    padding: 2px 18px 8px;
+}
+
+.app-dialog-message {
+    margin: 0;
+    color: #374164;
+    font-size: 15px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
+
+.app-dialog-message + .app-dialog-message {
+    margin-top: 8px;
+}
+
+.app-dialog-actions {
+    padding: 14px 18px 18px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.app-dialog-btn {
+    min-width: 88px;
+    border: none;
+    border-radius: 9px;
+    padding: 10px 16px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+
+.app-dialog-btn:hover {
+    transform: translateY(-1px);
+}
+
+.app-dialog-btn:active {
+    transform: translateY(0);
+}
+
+.app-dialog-btn:focus-visible {
+    outline: 2px solid #4b8cff;
+    outline-offset: 2px;
+}
+
+.app-dialog-btn-ghost {
+    background: #f0f2f9;
+    color: #4a5475;
+    border: 1px solid #d5dbee;
+}
+
+.app-dialog-btn-primary {
+    color: #fff;
+    background: linear-gradient(135deg, #4f69eb, #6f58dc);
+    box-shadow: 0 8px 18px rgba(80, 105, 235, 0.35);
+}
+
+.app-dialog-btn-danger {
+    color: #fff;
+    background: linear-gradient(135deg, #dc3545, #d9480f);
+    box-shadow: 0 8px 18px rgba(220, 53, 69, 0.35);
+}
+
+.app-dialog-overlay,
+.app-dialog-overlay * {
+    -webkit-user-select: none;
+    user-select: none;
+}

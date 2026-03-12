@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BES 超级工具</title>
+    <link rel="stylesheet" href="/src/app.css">
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <div class="window-drag-region"></div>
+            <h1>🔥 BES 超级工具</h1>
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="flash">烧录工具</button>
+                <button class="tab-btn" data-tab="terminal">串口终端</button>
+                <button class="tab-btn" data-tab="adb">ADB 客户端</button>
+            </div>
+            <div class="window-controls">
+                <button id="win-minimize" class="window-control-btn" type="button" title="最小化" aria-label="最小化">─</button>
+                <button id="win-maximize" class="window-control-btn" type="button" title="最大化" aria-label="最大化">☐</button>
+                <button id="win-close" class="window-control-btn window-control-btn-close" type="button" title="关闭"
+                    aria-label="关闭">✕</button>
+            </div>
+        </header>
+
+        <!-- 烧录工具页面 -->
+        <main id="flash-page" class="tab-content active">
+            <!-- 左栏 -->
+            <div class="left-panel">
+                <!-- 基础配置 -->
+                <section class="config-section basic-config">
+                    <h2>⚙️ 基础配置</h2>
+                    <div class="form-group">
+                        <label>端口选择:</label>
+                        <div class="input-group">
+                            <button id="scan-ports" class="btn btn-primary">🔍 扫描串口</button>
+                            <div class="port-dropdown">
+                                <button id="port-dropdown-toggle" class="btn btn-secondary" disabled>
+                                    <span id="port-selection-text">未选择端口</span>
+                                    <span class="dropdown-arrow">▼</span>
+                                </button>
+                                <div id="ports-list" class="ports-dropdown-menu"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Programmer:</label>
+                        <div class="input-group">
+                            <input type="text" id="file-programmer" readonly>
+                            <button class="btn-select-file" data-file="programmer">选择...</button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Bin文件路径配置 -->
+                <section class="config-section file-config">
+                    <div class="section-title-row">
+                        <h2>📁 选择烧录文件</h2>
+                        <div class="file-actions">
+                            <button id="select-all-files" class="btn btn-secondary" type="button">✅ 全选</button>
+                        </div>
+                    </div>
+
+                    <!-- 自动扫描区域 -->
+                    <div class="form-group">
+                        <div class="input-group">
+                            <input type="text" id="base-path" placeholder="例如: Z:\best_sdk_root_dir">
+                            <button id="select-base-path" class="btn btn-secondary">📂 浏览</button>
+                            <button id="scan-files" class="btn btn-primary">🔍 扫描</button>
+                        </div>
+                        <small class="hint">标准结构: {根目录}\rtos\nuttx\nuttx_xxx.bin | 扁平结构: {根目录}\nuttx_xxx.bin</small>
+                    </div>
+
+                    <!-- 文件列表（可手动修改） -->
+                    <div class="files-list">
+                        <div class="file-item">
+                            <div class="file-content">
+                                <label for="check-nuttx_bl">nuttx_bl.bin:</label>
+                                <div class="input-group">
+                                    <input type="checkbox" id="check-nuttx_bl" class="file-checkbox" checked>
+                                    <input type="text" id="file-nuttx_bl" readonly>
+                                    <button class="btn-select-file" data-file="nuttx_bl">选择...</button>
+                                    </div>
+                                    </div>
+                        </div>
+                        <div class="file-item">
+                            <div class="file-content">
+                                <label for="check-nuttx_ota">nuttx_ota.bin:</label>
+                                <div class="input-group">
+                                    <input type="checkbox" id="check-nuttx_ota" class="file-checkbox" checked>
+                                    <input type="text" id="file-nuttx_ota" readonly>
+                                    <button class="btn-select-file" data-file="nuttx_ota">选择...</button>
+                                    </div>
+                                    </div>
+                        </div>
+                        <div class="file-item">
+                            <div class="file-content">
+                                <label for="check-nuttx_tee">nuttx_tee.bin:</label>
+                                <div class="input-group">
+                                    <input type="checkbox" id="check-nuttx_tee" class="file-checkbox" checked>
+                                    <input type="text" id="file-nuttx_tee" readonly>
+                                    <button class="btn-select-file" data-file="nuttx_tee">选择...</button>
+                                    </div>
+                                    </div>
+                        </div>
+                        <div class="file-item">
+                            <div class="file-content">
+                                <label for="check-nuttx_ap">nuttx_ap.bin:</label>
+                                <div class="input-group">
+                                    <input type="checkbox" id="check-nuttx_ap" class="file-checkbox" checked>
+                                    <input type="text" id="file-nuttx_ap" readonly>
+                                    <button class="btn-select-file" data-file="nuttx_ap">选择...</button>
+                                    </div>
+                                    </div>
+                        </div>
+                        <div class="file-item">
+                            <div class="file-content">
+                                <label for="check-nuttx_apc1">nuttx_apc1.bin:</label>
+                                <div class="input-group">
+                                    <input type="checkbox" id="check-nuttx_apc1" class="file-checkbox" checked>
+                                    <input type="text" id="file-nuttx_apc1" readonly>
+                                    <button class="btn-select-file" data-file="nuttx_apc1">选择...</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="file-item">
+                            <div class="file-content">
+                                <label for="check-nuttx_bth">nuttx_bth.bin:</label>
+                                <div class="input-group">
+                                    <input type="checkbox" id="check-nuttx_bth" class="file-checkbox" checked>
+                                    <input type="text" id="file-nuttx_bth" readonly>
+                                    <button class="btn-select-file" data-file="nuttx_bth">选择...</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="file-item">
+                            <div class="file-content">
+                                <label for="check-nuttx_bthcp">nuttx_bthcp.bin:</label>
+                                <div class="input-group">
+                                    <input type="checkbox" id="check-nuttx_bthcp" class="file-checkbox" checked>
+                                    <input type="text" id="file-nuttx_bthcp" readonly>
+                                    <button class="btn-select-file" data-file="nuttx_bthcp">选择...</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="file-item">
+                            <div class="file-content">
+                                <label for="check-nuttx_audio">nuttx_audio.bin:</label>
+                                <div class="input-group">
+                                    <input type="checkbox" id="check-nuttx_audio" class="file-checkbox" checked>
+                                    <input type="text" id="file-nuttx_audio" readonly>
+                                    <button class="btn-select-file" data-file="nuttx_audio">选择...</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="file-item">
+                            <div class="file-content">
+                                <label for="check-hifi4">nuttx_hifi.bin (HIFI4):</label>
+                                <div class="input-group">
+                                    <input type="checkbox" id="check-hifi4" class="file-checkbox" checked>
+                                    <input type="text" id="file-hifi4" readonly>
+                                    <button class="btn-select-file" data-file="hifi4">选择...</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="file-item">
+                            <div class="file-content">
+                                <label for="check-smf_json">smf.json (M55/M33):</label>
+                                <div class="input-group">
+                                    <input type="checkbox" id="check-smf_json" class="file-checkbox" checked>
+                                    <input type="text" id="file-smf_json" readonly>
+                                    <button class="btn-select-file" data-file="smf_json">选择...</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="file-item">
+                            <div class="file-content">
+                                <label for="check-vad_dll">VAD DLL:</label>
+                                <div class="input-group">
+                                    <input type="checkbox" id="check-vad_dll" class="file-checkbox" checked>
+                                    <input type="text" id="file-vad_dll" readonly>
+                                    <button class="btn-select-file" data-file="vad_dll">选择...</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="file-item">
+                            <div class="file-content">
+                                <label for="check-up_dll">UP DLL:</label>
+                                <div class="input-group">
+                                    <input type="checkbox" id="check-up_dll" class="file-checkbox" checked>
+                                    <input type="text" id="file-up_dll" readonly>
+                                    <button class="btn-select-file" data-file="up_dll">选择...</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="file-item">
+                            <div class="file-content">
+                                <label for="check-bluetooth_info">蓝牙信息:</label>
+                                <div class="input-group">
+                                    <input type="checkbox" id="check-bluetooth_info" class="file-checkbox" checked>
+                                    <small class="hint">在右侧“蓝牙信息”配置区域设置参数 →</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 烧录控制 -->
+                <section class="config-section flash-section">
+                    <h2>🚀 烧录操作</h2>
+                    <div class="flash-controls">
+                        <button id="start-flash" class="btn btn-success btn-large">🚀 开始烧录</button>
+                        <button id="stop-flash" class="btn btn-danger btn-large" style="display: none;">⛔ 终止烧录</button>
+                        <button id="dry-run" class="btn btn-secondary">🔍 预览命令</button>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 右栏 -->
+            <div class="right-panel">
+                <!-- 蓝牙信息配置 -->
+                <section class="config-section bluetooth-info-section">
+                    <h2>📶 蓝牙信息配置</h2>
+                    <div class="bluetooth-info-config" id="bluetooth-info-config">
+                        <div class="bluetooth-info-row">
+                            <label for="bluetooth-btaddr">BT Address:</label>
+                            <div class="input-group">
+                                <input type="text" id="bluetooth-btaddr" value="62601F040E66" maxlength="12" pattern="[0-9A-Fa-f]{12}">
+                                <button id="generate-btaddr" class="btn btn-secondary btn-small">🎲 生成</button>
+                            </div>
+                        </div>
+                        <div class="bluetooth-info-row">
+                            <label for="bluetooth-bleaddr">BLE Address:</label>
+                            <div class="input-group">
+                                <input type="text" id="bluetooth-bleaddr" value="62601F040E65" maxlength="12" pattern="[0-9A-Fa-f]{12}">
+                                <button id="generate-bleaddr" class="btn btn-secondary btn-small">🎲 生成</button>
+                            </div>
+                        </div>
+                        <div class="bluetooth-info-row">
+                            <label for="bluetooth-blename">BLE Name:</label>
+                            <input type="text" id="bluetooth-blename" value="Best-LE" maxlength="32">
+                        </div>
+                        <div class="bluetooth-info-row">
+                            <label for="bluetooth-btname">BT Name:</label>
+                            <input type="text" id="bluetooth-btname" value="Best" maxlength="32">
+                        </div>
+                        <div class="bluetooth-info-row">
+                            <label for="bluetooth-btcalib">BT Calib:</label>
+                            <input type="text" id="bluetooth-btcalib" value="127" pattern="\d+">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 烧录进度 -->
+                <section class="config-section progress-section">
+                    <h2>📊 烧录进度</h2>
+                    <div id="flash-progress-list" class="progress-list">
+                        <p class="hint">开始烧录后显示每个端口的进度</p>
+                    </div>
+                </section>
+
+                <!-- 输出日志 -->
+                <section class="config-section output-section">
+                    <div class="section-title-row">
+                        <h2>📝 输出日志</h2>
+                        <button id="clear-output" class="btn btn-secondary" type="button">清除日志</button>
+                        </div>
+                    <div id="output" class="output-panel"></div>
+                </section>
+            </div>
+        </main>
+
+        <!-- 串口终端页面 -->
+        <main id="terminal-page" class="tab-content">
+            <div class="terminal-container">
+                <!-- 终端配置栏 -->
+                <section class="terminal-config">
+                    <div class="config-row">
+                        <label>串口:</label>
+                        <select id="term-port" class="port-select">
+                            <option value="">请选择串口</option>
+                        </select>
+                        <button id="term-scan-ports" class="btn">扫描串口</button>
+                    </div>
+                    <div class="config-row">
+                        <label>波特率:</label>
+                        <select id="term-baudrate" class="baudrate-select">
+                            <option value="9600">9600</option>
+                            <option value="115200" selected>115200</option>
+                            <option value="921600">921600</option>
+                            <option value="1000000">1000000</option>
+                            <option value="2000000">2000000</option>
+                        </select>
+                        
+                        <label>数据位:</label>
+                        <select id="term-databits">
+                            <option value="8" selected>8</option>
+                            <option value="7">7</option>
+                        </select>
+                        
+                        <label>停止位:</label>
+                        <select id="term-stopbits">
+                            <option value="1" selected>1</option>
+                            <option value="2">2</option>
+                        </select>
+                        
+                        <label>校验位:</label>
+                        <select id="term-parity">
+                            <option value="none" selected>None</option>
+                            <option value="even">Even</option>
+                            <option value="odd">Odd</option>
+                        </select>
+                    </div>
+                    <div class="config-row">
+                        <button id="term-connect" class="btn btn-success">连接</button>
+                        <button id="term-disconnect" class="btn btn-danger" style="display:none;">断开</button>
+                        <button id="term-clear" class="btn">清屏</button>
+                        <button id="term-save-log" class="btn">保存日志</button>
+                        <label>显示格式:</label>
+                        <select id="term-display-mode">
+                            <option value="text" selected>字符串</option>
+                            <option value="hex">HEX</option>
+                        </select>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="term-interactive-mode">
+                            终端模式
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="term-local-echo">
+                            本地回显
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="term-auto-scroll" checked>
+                            自动滚动
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="term-show-timestamp">
+                            显示时间戳
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="term-filter-enabled">
+                            Log过滤
+                        </label>
+                    </div>
+                </section>
+
+                <!-- 终端显示区 -->
+                <section class="terminal-display">
+                    <div id="term-filter-bar" class="terminal-filter-bar">
+                        <input type="text" id="term-filter-input" placeholder="过滤日志关键字..." class="search-input terminal-filter-input">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="term-filter-case">
+                            区分大小写
+                        </label>
+                        <button id="term-filter-clear" class="btn btn-sm" type="button">清除过滤</button>
+                        <span id="term-filter-status" class="terminal-filter-status">显示全部日志</span>
+                    </div>
+                    <!-- 搜索框 -->
+                    <div id="term-search-box" class="terminal-search-box" style="display: none;">
+                        <input type="text" id="term-search-input" placeholder="查找..." class="search-input">
+                        <button id="term-search-prev" class="btn btn-sm" title="上一个 (Shift+Enter)">↑</button>
+                        <button id="term-search-next" class="btn btn-sm" title="下一个 (Enter)">↓</button>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="term-search-case">
+                            区分大小写
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="term-search-regex">
+                            正则表达式
+                        </label>
+                        <button id="term-search-close" class="btn btn-sm" title="关闭 (Esc)">✕</button>
+                    </div>
+                    <div id="terminal"></div>
+                </section>
+
+                <!-- 发送区域 -->
+                <section class="terminal-send">
+                    <div class="send-row">
+                        <input type="text" id="term-send-input" placeholder="输入要发送的数据..." class="send-input">
+                        <select id="term-send-mode" class="send-mode-select">
+                            <option value="text">文本</option>
+                            <option value="hex">HEX</option>
+                        </select>
+                        <button id="term-send-btn" class="btn btn-primary">发送</button>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="term-send-newline" checked>
+                            发送换行
+                        </label>
+                    </div>
+                </section>
+            </div>
+        </main>
+
+        <!-- ADB 客户端页面 -->
+        <main id="adb-page" class="tab-content">
+            <div class="adb-container">
+                <section class="config-section adb-config-section">
+                    <h2>🤖 ADB 配置</h2>
+                    <div class="form-group">
+                        <label for="adb-device">目标设备:</label>
+                        <div class="input-group">
+                            <select id="adb-device" class="port-select">
+                                <option value="">自动选择（不指定 -s）</option>
+                            </select>
+                            <button id="adb-scan-devices" class="btn btn-primary">扫描设备</button>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="config-section adb-command-section">
+                    <h2>⌨️ 命令执行</h2>
+                    <div class="form-group">
+                        <label for="adb-command">命令参数（不需要输入 adb）:</label>
+                        <div class="input-group">
+                            <input type="text" id="adb-command" placeholder='示例: shell getprop ro.build.version.release'>
+                            <button id="adb-run" class="btn btn-success">执行命令</button>
+                        </div>
+                        <small class="hint">支持引号参数，快捷键：Ctrl+Enter</small>
+                    </div>
+                    <div class="form-group">
+                        <label>交互模式:</label>
+                        <div class="input-group">
+                            <button id="adb-open-shell" class="btn btn-primary">打开 PowerShell（ADB 环境）</button>
+                        </div>
+                        <small class="hint">用于交互命令（如 shell exec），会打开独立 PowerShell 窗口。</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="adb-logcat-args">Logcat 参数:</label>
+                        <div class="input-group">
+                            <input type="text" id="adb-logcat-args" placeholder='示例: -v time *:I'>
+                            <button id="adb-logcat-start" class="btn btn-success">启动 Logcat</button>
+                            <button id="adb-logcat-stop" class="btn btn-danger" disabled>停止 Logcat</button>
+                            <button id="adb-clear" class="btn btn-secondary">清空输出</button>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="config-section adb-output-section">
+                    <h2>📝 ADB 输出</h2>
+                    <div id="adb-output" class="adb-output-panel"></div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <script type="module" src="/src/app.js"></script>
+</body>
+
+</html>
