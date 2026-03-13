@@ -71,6 +71,25 @@ header h1 {
     pointer-events: none;
 }
 
+.app-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.app-title-icon {
+    display: inline-flex;
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+}
+
+.app-title-icon svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
 .tabs {
     display: flex;
     gap: 8px;
