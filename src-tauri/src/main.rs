@@ -30,6 +30,7 @@ static COM_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)COM(\d+)").unwrap());
 static COM_IN_PARENS_RE: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"(?i)\(\s*COM\d+\s*\)").unwrap());
 static MULTI_SPACE_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"\s+").unwrap());
+static DEFAULT_FLASH_FILE_CONFIG_JSON: &str = include_str!("../resources/flash_file_config.default.json");
 
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x08000000;
@@ -62,21 +63,22 @@ struct TerminalConnection {
     reader_handle: Option<thread::JoinHandle<()>>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-struct BinFiles {
-    programmer: String,
-    nuttx_bl: String,
-    nuttx_ota: String,
-    nuttx_tee: String,
-    nuttx_ap: String,
-    nuttx_apc1: String,
-    nuttx_bth: String,
-    nuttx_bthcp: String,
-    nuttx_audio: String,
-    smf_json: String,
-    hifi4: String,
-    vad_dll: String,
-    up_dll: String,
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+struct FlashFileEntry {
+    key: String,
+    #[serde(default)]
+    display_name: String,
+    file_name: String,
+    address: String,
+    #[serde(default)]
+    relative_paths: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+struct FlashFileConfigFile {
+    entries: Vec<FlashFileEntry>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -92,6 +94,7 @@ struct FlashConfig {
     ports: Vec<String>,
     programmer: String,
     files: HashMap<String, String>,
+    file_entries: Option<Vec<FlashFileEntry>>,
     bluetooth_info: Option<Vec<String>>,
 }
 
@@ -218,8 +221,210 @@ fn path_to_string(path: &Path) -> String {
     path.to_string_lossy().to_string()
 }
 
+fn default_flash_file_entries() -> Vec<FlashFileEntry> {
+    default_flash_file_config().entries
+}
+
+fn default_flash_file_config() -> FlashFileConfigFile {
+    serde_json::from_str(DEFAULT_FLASH_FILE_CONFIG_JSON)
+        .expect("invalid default flash file config JSON")
+}
+
+// Flash config load/save normalization
+fn normalize_flash_file_entries(entries: &[FlashFileEntry]) -> Vec<FlashFileEntry> {
+    let mut used_keys = HashSet::<String>::new();
+    let mut normalized_entries = Vec::<FlashFileEntry>::new();
+
+    for (index, entry) in entries.iter().enumerate() {
+        let display_name = if entry.display_name.trim().is_empty() {
+            entry.file_name.trim()
+        } else {
+            entry.display_name.trim()
+        };
+        let file_name = entry.file_name.trim();
+        if display_name.is_empty() || file_name.is_empty() {
+            continue;
+        }
+
+        let mut key = entry.key.trim().to_ascii_lowercase();
+        if key.is_empty() {
+            key = file_name
+                .chars()
+                .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '_' })
+                .collect::<String>();
+        }
+        key = key.trim_matches('_').to_string();
+        if key.is_empty() {
+            key = format!("flash_item_{}", index + 1);
+        }
+
+        let base_key = key.clone();
+        let mut suffix = 2_usize;
+        while used_keys.contains(&key) {
+            key = format!("{}_{}", base_key, suffix);
+            suffix += 1;
+        }
+        used_keys.insert(key.clone());
+
+        let normalized_relative_paths = entry
+            .relative_paths
+            .iter()
+            .map(|path| path.replace('\\', "/").trim().trim_matches('/').to_string())
+            .filter(|path| !path.is_empty())
+            .collect::<Vec<_>>();
+
+        normalized_entries.push(FlashFileEntry {
+            key,
+            display_name: display_name.to_string(),
+            file_name: file_name.to_string(),
+            address: entry.address.trim().to_string(),
+            relative_paths: normalized_relative_paths,
+        });
+    }
+
+    if normalized_entries.is_empty() {
+        return default_flash_file_entries();
+    }
+
+    normalized_entries
+}
+
+fn flash_file_config_path(app: &AppHandle) -> PathBuf {
+    if let Ok(dir) = app.path().app_config_dir() {
+        return dir.join("flash_file_config.json");
+    }
+
+    if let Ok(dir) = std::env::current_dir() {
+        return dir.join("flash_file_config.json");
+    }
+
+    PathBuf::from("flash_file_config.json")
+}
+
+fn save_flash_file_config_internal(
+    app: &AppHandle,
+    entries: &[FlashFileEntry],
+) -> std::result::Result<FlashFileConfigFile, String> {
+    let normalized_entries = normalize_flash_file_entries(entries);
+    let config = FlashFileConfigFile {
+        entries: normalized_entries,
+    };
+
+    let path = flash_file_config_path(app);
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|err| err.to_string())?;
+    }
+
+    let data = serde_json::to_string_pretty(&config).map_err(|err| err.to_string())?;
+    fs::write(&path, data).map_err(|err| err.to_string())?;
+    Ok(config)
+}
+
+fn load_flash_file_config_internal(app: &AppHandle) -> FlashFileConfigFile {
+    let path = flash_file_config_path(app);
+    if let Ok(data) = fs::read_to_string(&path) {
+        if let Ok(config) = serde_json::from_str::<FlashFileConfigFile>(&data) {
+            let normalized = FlashFileConfigFile {
+                entries: normalize_flash_file_entries(&config.entries),
+            };
+            if normalized != config {
+                let _ = save_flash_file_config_internal(app, &normalized.entries);
+            }
+            return normalized;
+        }
+    }
+
+    let default_config = default_flash_file_config();
+    let _ = save_flash_file_config_internal(app, &default_config.entries);
+    default_config
+}
+
+fn split_flash_addresses(address_text: &str) -> Vec<String> {
+    address_text
+        .split(|ch| ch == ',' || ch == '，')
+        .map(|item| item.trim())
+        .filter(|item| !item.is_empty())
+        .map(|item| item.to_string())
+        .collect()
+}
+
+// Scan candidate construction and strategy
+fn candidate_from_relative_path(base: &Path, relative_path: &str, file_name: &str) -> Option<PathBuf> {
+    let normalized = relative_path.replace('\\', "/");
+    let trimmed = normalized.trim().trim_matches('/');
+    if trimmed.is_empty() || trimmed == "." {
+        return Some(base.join(file_name));
+    }
+
+    let candidate = base.join(trimmed);
+    if candidate.is_file() {
+        return Some(candidate);
+    }
+
+    Some(candidate.join(file_name))
+}
+
+fn entry_preferred_candidates(
+    base: &Path,
+    entry: &FlashFileEntry,
+) -> Vec<PathBuf> {
+    entry
+        .relative_paths
+        .iter()
+        .filter_map(|path| candidate_from_relative_path(base, path, &entry.file_name))
+        .collect::<Vec<_>>()
+}
+
+fn should_network_relative_deep_scan(
+    is_network_base: bool,
+    cache_manifest: &HashMap<String, CacheEntry>,
+    preferred_candidates: &[PathBuf],
+) -> bool {
+    is_network_base
+        && !preferred_candidates
+            .iter()
+            .any(|source| has_valid_cached_source(cache_manifest, source))
+}
+
+#[cfg(test)]
+mod scan_tests;
+
+fn has_valid_cached_source(manifest: &HashMap<String, CacheEntry>, source: &Path) -> bool {
+    let source_text = path_to_string(source);
+    manifest.values().any(|entry| {
+        entry.source.eq_ignore_ascii_case(&source_text) && Path::new(&entry.cached_file).exists()
+    })
+}
+
 fn first_existing(candidates: Vec<PathBuf>) -> Option<PathBuf> {
     candidates.into_iter().find(|path| path.exists())
+}
+
+fn find_file_in_relative_paths(
+    base: &Path,
+    relative_paths: &[String],
+    target_name: &str,
+) -> Option<PathBuf> {
+    for relative_path in relative_paths {
+        let normalized = relative_path.replace('\\', "/");
+        let trimmed = normalized.trim().trim_matches('/');
+        let dir = if trimmed.is_empty() || trimmed == "." {
+            base.to_path_buf()
+        } else {
+            base.join(trimmed)
+        };
+
+        if !dir.exists() {
+            continue;
+        }
+
+        let direct = dir.join(target_name);
+        if direct.exists() {
+            return Some(direct);
+        }
+    }
+
+    None
 }
 
 fn resolve_resource_path(app: &AppHandle, relative: &str) -> PathBuf {
@@ -443,14 +648,6 @@ fn emit_flash_progress(
     };
 
     let _ = app.emit("flash-progress", payload);
-}
-
-fn exists_non_empty(path: Option<&String>) -> bool {
-    if let Some(value) = path {
-        !value.trim().is_empty() && Path::new(value).exists()
-    } else {
-        false
-    }
 }
 
 fn calculate_total_bytes(files: &HashMap<String, String>) -> u64 {
@@ -714,26 +911,11 @@ fn cache_network_files(
 }
 
 /// Pre-warm the cache for network files found during scan.
-/// Only copies files into cache; does NOT replace paths in BinFiles so that
+/// Only copies files into cache; does NOT replace paths in the returned map so that
 /// flash_multiple always re-validates remote metadata before using cached copies.
-fn cache_scanned_bin_files(app: &AppHandle, files: &BinFiles) {
-    let fields: Vec<(&str, &str)> = vec![
-        ("nuttx_bl", &files.nuttx_bl),
-        ("nuttx_ota", &files.nuttx_ota),
-        ("nuttx_tee", &files.nuttx_tee),
-        ("nuttx_ap", &files.nuttx_ap),
-        ("nuttx_apc1", &files.nuttx_apc1),
-        ("nuttx_bth", &files.nuttx_bth),
-        ("nuttx_bthcp", &files.nuttx_bthcp),
-        ("nuttx_audio", &files.nuttx_audio),
-        ("smf_json", &files.smf_json),
-        ("hifi4", &files.hifi4),
-        ("vad_dll", &files.vad_dll),
-        ("up_dll", &files.up_dll),
-    ];
-
-    let network_fields: Vec<(&str, &str)> = fields
-        .into_iter()
+fn cache_scanned_bin_files(app: &AppHandle, files: &HashMap<String, String>) {
+    let network_fields: Vec<(&String, &String)> = files
+        .iter()
         .filter(|(_, v)| !v.trim().is_empty() && is_network_path(v))
         .collect();
 
@@ -893,69 +1075,75 @@ fn run_flash_for_port(
     args.push(port.clone());
     args.push(config.programmer.clone());
 
-    if exists_non_empty(config.files.get("nuttx_bl")) {
-        args.push("-M".to_string());
-        args.push(config.files["nuttx_bl"].clone());
+    let file_entries = config
+        .file_entries
+        .clone()
+        .unwrap_or_else(default_flash_file_entries);
+
+    let selected_entries: Vec<(FlashFileEntry, String)> = file_entries
+        .into_iter()
+        .filter_map(|entry| {
+            config
+                .files
+                .get(&entry.key)
+                .filter(|path| !path.trim().is_empty())
+                .map(|path| (entry, path.clone()))
+        })
+        .collect();
+
+    if let Some((first_entry, first_path)) = selected_entries.first() {
+        let address = first_entry.address.trim();
+        if address.eq_ignore_ascii_case("appbinary") {
+            args.push("-M".to_string());
+            args.push("--appbinary".to_string());
+            args.push(first_path.clone());
+        } else {
+            let addresses = split_flash_addresses(address);
+            if addresses.is_empty() {
+                args.push("-M".to_string());
+                args.push(first_path.clone());
+            } else {
+                for addr in addresses {
+                    args.push("--addr".to_string());
+                    args.push(addr);
+                    args.push(first_path.clone());
+                }
+            }
+        }
     }
 
     args.push("--set-dual-chip".to_string());
     args.push("1".to_string());
 
-    for key in [
-        "nuttx_ota",
-        "nuttx_tee",
-        "nuttx_apc1",
-        "nuttx_bth",
-        "nuttx_bthcp",
-    ] {
-        if exists_non_empty(config.files.get(key)) {
-            args.push("-M".to_string());
-            args.push(config.files[key].clone());
+    for (index, (entry, path)) in selected_entries.iter().enumerate() {
+        if index == 0 {
+            continue;
         }
-    }
 
-    if exists_non_empty(config.files.get("nuttx_ap")) {
-        args.push("-M".to_string());
-        args.push("--appbinary".to_string());
-        args.push(config.files["nuttx_ap"].clone());
-    }
+        let address = entry.address.trim();
+        if address.eq_ignore_ascii_case("appbinary") {
+            args.push("-M".to_string());
+            args.push("--appbinary".to_string());
+            args.push(path.clone());
+            continue;
+        }
 
-    if exists_non_empty(config.files.get("nuttx_audio")) {
-        args.push("--addr".to_string());
-        args.push("0x30D90000".to_string());
-        args.push(config.files["nuttx_audio"].clone());
-    }
+        let addresses = split_flash_addresses(address);
+        if addresses.is_empty() {
+            args.push("-M".to_string());
+            args.push(path.clone());
+            continue;
+        }
 
-    if exists_non_empty(config.files.get("hifi4")) {
-        args.push("--addr".to_string());
-        args.push("0x30E10000".to_string());
-        args.push(config.files["hifi4"].clone());
+        for addr in addresses {
+            args.push("--addr".to_string());
+            args.push(addr);
+            args.push(path.clone());
+        }
     }
 
     if let Some(bluetooth_info) = config.bluetooth_info.as_ref() {
         args.extend(bluetooth_info.clone());
-    }
-
-    if exists_non_empty(config.files.get("smf_json")) {
-        args.push("--addr".to_string());
-        args.push("0x30FD0000".to_string());
-        args.push(config.files["smf_json"].clone());
-
-        args.push("--addr".to_string());
-        args.push("0x282FB000".to_string());
-        args.push(config.files["smf_json"].clone());
-    }
-
-    if exists_non_empty(config.files.get("vad_dll")) {
-        args.push("--addr".to_string());
-        args.push("0x2830B000".to_string());
-        args.push(config.files["vad_dll"].clone());
-    }
-
-    if exists_non_empty(config.files.get("up_dll")) {
-        args.push("--addr".to_string());
-        args.push("0x30FAA000".to_string());
-        args.push(config.files["up_dll"].clone());
     }
 
     args.push("--pgm-rate".to_string());
@@ -1201,6 +1389,25 @@ fn get_default_programmer(app: AppHandle) -> Option<String> {
 }
 
 #[tauri::command]
+fn get_flash_file_config(app: AppHandle) -> FlashFileConfigFile {
+    load_flash_file_config_internal(&app)
+}
+
+#[tauri::command]
+fn save_flash_file_config(
+    app: AppHandle,
+    config: FlashFileConfigFile,
+) -> std::result::Result<FlashFileConfigFile, String> {
+    save_flash_file_config_internal(&app, &config.entries)
+}
+
+#[tauri::command]
+fn reset_flash_file_config(app: AppHandle) -> std::result::Result<FlashFileConfigFile, String> {
+    let config = default_flash_file_config();
+    save_flash_file_config_internal(&app, &config.entries)
+}
+
+#[tauri::command]
 fn select_directory() -> Option<String> {
     FileDialog::new()
         .pick_folder()
@@ -1216,101 +1423,74 @@ fn select_file() -> Option<String> {
         .map(|path| path_to_string(&path))
 }
 
-#[tauri::command]
-fn scan_bin_files(app: AppHandle, base_path: String) -> BinFiles {
-    let mut files = BinFiles::default();
-
-    let base = PathBuf::from(&base_path);
+fn scan_bin_files_sync(
+    app: &AppHandle,
+    base_path: &str,
+) -> std::result::Result<HashMap<String, String>, String> {
+    let mut files = HashMap::<String, String>::new();
+    let base = PathBuf::from(base_path);
     if !base.exists() {
-        return files;
+        return Err(format!("扫描目录不存在: {}", base_path));
+    }
+
+    if !base.is_dir() {
+        return Err(format!("扫描目录不是文件夹: {}", base_path));
     }
 
     let programmer = resolve_resource_path(&app, "programmer/programmer1700_dual.bin");
     if programmer.exists() {
-        files.programmer = path_to_string(&programmer);
+        files.insert("programmer".to_string(), path_to_string(&programmer));
     }
 
-    let nuttx_path = base.join("rtos").join("nuttx");
+    let config = load_flash_file_config_internal(&app);
+    let all_entries = config.entries;
+    let is_network_base = is_network_path(base_path);
+    let cache_manifest = if is_network_base {
+        load_cache_manifest()
+    } else {
+        HashMap::new()
+    };
+    for entry in &all_entries {
+        let preferred_candidates = entry_preferred_candidates(&base, entry);
+        let _use_network_relative_deep_scan = should_network_relative_deep_scan(
+            is_network_base,
+            &cache_manifest,
+            &preferred_candidates,
+        );
 
-    for item in [
-        "nuttx_bl.bin",
-        "nuttx_ota.bin",
-        "nuttx_tee.bin",
-        "nuttx_ap.bin",
-        "nuttx_apc1.bin",
-        "nuttx_bth.bin",
-        "nuttx_bthcp.bin",
-        "nuttx_audio.bin",
-    ] {
-        let Some(candidate) = first_existing(vec![nuttx_path.join(item), base.join(item)]) else {
-            continue;
+        let preferred = first_existing(preferred_candidates);
+        let found = if preferred.is_some() {
+            preferred
+        } else {
+            // All flash file lookup paths are driven by per-entry relative_paths.
+            // No recursive traversal: direct lookup only.
+            find_file_in_relative_paths(
+                &base,
+                &entry.relative_paths,
+                &entry.file_name,
+            )
         };
-
-        let value = path_to_string(&candidate);
-        match item {
-            "nuttx_bl.bin" => files.nuttx_bl = value,
-            "nuttx_ota.bin" => files.nuttx_ota = value,
-            "nuttx_tee.bin" => files.nuttx_tee = value,
-            "nuttx_ap.bin" => files.nuttx_ap = value,
-            "nuttx_apc1.bin" => files.nuttx_apc1 = value,
-            "nuttx_bth.bin" => files.nuttx_bth = value,
-            "nuttx_bthcp.bin" => files.nuttx_bthcp = value,
-            "nuttx_audio.bin" => files.nuttx_audio = value,
-            _ => {}
+        if let Some(path) = found {
+            files.insert(entry.key.clone(), path_to_string(&path));
         }
-    }
-
-    if let Some(path) = first_existing(vec![
-        nuttx_path.join("nuttx_hifi.bin"),
-        base.join("nuttx_hifi.bin"),
-        base.join("prebuild")
-            .join("prj_0023")
-            .join("best1700_watch.bin"),
-    ]) {
-        files.hifi4 = path_to_string(&path);
-    }
-
-    if let Some(path) = first_existing(vec![
-        nuttx_path.join("smf.json"),
-        base.join("smf.json"),
-        base.join("framework")
-            .join("services")
-            .join("multimedia")
-            .join("smf")
-            .join("projects")
-            .join("nuttx_1700_pri_0023")
-            .join("json")
-            .join("smf.json"),
-    ]) {
-        files.smf_json = path_to_string(&path);
-    }
-
-    if let Some(path) = first_existing(vec![
-        nuttx_path.join("pil_algo_vad_demo.dll"),
-        base.join("framework")
-            .join("services")
-            .join("out")
-            .join("nx_bestbsp_bth")
-            .join("dll")
-            .join("pil_algo_vad_demo")
-            .join("pil_algo_vad_demo.dll"),
-        base.join("pil_algo_vad_demo.dll"),
-    ]) {
-        files.vad_dll = path_to_string(&path);
-    }
-
-    if let Some(path) = first_existing(vec![
-        nuttx_path.join("pil_algo_up_demo.dll"),
-        base.join("prebuild").join("pil_algo_up_demo.dll"),
-        base.join("pil_algo_up_demo.dll"),
-    ]) {
-        files.up_dll = path_to_string(&path);
     }
 
     // Pre-warm cache for network files (does not replace paths)
     cache_scanned_bin_files(&app, &files);
 
-    files
+    Ok(files)
+}
+
+#[tauri::command]
+async fn scan_bin_files(
+    app: AppHandle,
+    base_path: String,
+) -> std::result::Result<HashMap<String, String>, String> {
+    let normalized_base_path = base_path.trim().trim_matches('"').to_string();
+    let app_handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || scan_bin_files_sync(&app_handle, &normalized_base_path))
+        .await
+        .map_err(|err| format!("扫描任务执行失败: {}", err))?
 }
 
 #[tauri::command]
@@ -2157,6 +2337,9 @@ fn main() {
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             get_default_programmer,
+            get_flash_file_config,
+            save_flash_file_config,
+            reset_flash_file_config,
             select_directory,
             select_file,
             scan_bin_files,

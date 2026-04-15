@@ -469,6 +469,7 @@ main#adb-page.active {
 .file-actions {
     display: flex;
     justify-content: flex-end;
+    gap: 8px;
     margin-bottom: 8px;
 }
 
@@ -635,6 +636,141 @@ main#adb-page.active {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.bluetooth-file-item {
+    margin-top: 4px;
+}
+
+.flash-config-editor {
+    display: grid;
+    gap: 10px;
+    margin-top: 10px;
+    max-height: 280px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.flash-config-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 10px;
+    background: rgba(102, 126, 234, 0.06);
+    border: 1px solid rgba(102, 126, 234, 0.14);
+    border-radius: 8px;
+}
+
+.flash-config-row-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr) auto;
+    gap: 8px;
+    align-items: end;
+}
+
+.flash-config-row-bottom {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+}
+
+.flash-config-field {
+    min-width: 0;
+}
+
+.flash-config-field label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: #555;
+    margin-bottom: 4px;
+}
+
+.flash-config-field input {
+    width: 100%;
+}
+
+.flash-config-field textarea {
+    width: 100%;
+    min-height: 74px;
+    resize: vertical;
+    padding: 8px 10px;
+    border: 1px solid #d7dbe7;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.4;
+    font-family: 'Consolas', 'Monaco', monospace;
+    background: #fff;
+}
+
+.flash-config-field-paths {
+    align-self: stretch;
+}
+
+.flash-config-row .btn-danger {
+    padding: 6px 10px;
+    font-size: 11px;
+    min-width: auto;
+}
+
+.flash-config-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 5100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.flash-config-modal[hidden] {
+    display: none !important;
+}
+
+.flash-config-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(18, 22, 34, 0.34);
+    backdrop-filter: blur(4px);
+}
+
+.flash-config-panel {
+    position: relative;
+    z-index: 1;
+    width: min(860px, 92vw);
+    max-height: min(760px, 88vh);
+    overflow: hidden;
+    border-radius: 14px;
+    border: 1px solid rgba(116, 102, 180, 0.24);
+    background:
+        radial-gradient(circle at 14% 0%, rgba(109, 126, 235, 0.18), transparent 48%),
+        linear-gradient(160deg, #ffffff, #f4f6fb 72%);
+    box-shadow:
+        0 20px 45px rgba(30, 24, 55, 0.28),
+        0 2px 0 rgba(255, 255, 255, 0.75) inset;
+    display: flex;
+    flex-direction: column;
+}
+
+.flash-config-modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 20px 12px;
+    border-bottom: 1px solid rgba(116, 102, 180, 0.12);
+}
+
+.flash-config-modal-header h2 {
+    margin: 0 0 6px;
+}
+
+.flash-config-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 14px 20px 18px;
+    border-top: 1px solid rgba(116, 102, 180, 0.12);
 }
 
 .btn-select-file {

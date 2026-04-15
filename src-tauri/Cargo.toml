@@ -1,6 +1,6 @@
 [package]
 name = "bes-super-tool"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "BES 超级工具"
 license = "MIT"

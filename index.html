@@ -69,6 +69,7 @@
                     <div class="section-title-row">
                         <h2>📁 选择烧录文件</h2>
                         <div class="file-actions">
+                            <button id="open-flash-config" class="btn btn-secondary" type="button">⚙️ 配置</button>
                             <button id="select-all-files" class="btn btn-secondary" type="button">✅ 全选</button>
                         </div>
                     </div>
@@ -84,134 +85,15 @@
                     </div>
 
                     <!-- 文件列表（可手动修改） -->
-                    <div class="files-list">
-                        <div class="file-item">
-                            <div class="file-content">
-                                <label for="check-nuttx_bl">nuttx_bl.bin:</label>
-                                <div class="input-group">
-                                    <input type="checkbox" id="check-nuttx_bl" class="file-checkbox" checked>
-                                    <input type="text" id="file-nuttx_bl" readonly>
-                                    <button class="btn-select-file" data-file="nuttx_bl">选择...</button>
-                                    </div>
-                                    </div>
-                        </div>
-                        <div class="file-item">
-                            <div class="file-content">
-                                <label for="check-nuttx_ota">nuttx_ota.bin:</label>
-                                <div class="input-group">
-                                    <input type="checkbox" id="check-nuttx_ota" class="file-checkbox" checked>
-                                    <input type="text" id="file-nuttx_ota" readonly>
-                                    <button class="btn-select-file" data-file="nuttx_ota">选择...</button>
-                                    </div>
-                                    </div>
-                        </div>
-                        <div class="file-item">
-                            <div class="file-content">
-                                <label for="check-nuttx_tee">nuttx_tee.bin:</label>
-                                <div class="input-group">
-                                    <input type="checkbox" id="check-nuttx_tee" class="file-checkbox" checked>
-                                    <input type="text" id="file-nuttx_tee" readonly>
-                                    <button class="btn-select-file" data-file="nuttx_tee">选择...</button>
-                                    </div>
-                                    </div>
-                        </div>
-                        <div class="file-item">
-                            <div class="file-content">
-                                <label for="check-nuttx_ap">nuttx_ap.bin:</label>
-                                <div class="input-group">
-                                    <input type="checkbox" id="check-nuttx_ap" class="file-checkbox" checked>
-                                    <input type="text" id="file-nuttx_ap" readonly>
-                                    <button class="btn-select-file" data-file="nuttx_ap">选择...</button>
-                                    </div>
-                                    </div>
-                        </div>
-                        <div class="file-item">
-                            <div class="file-content">
-                                <label for="check-nuttx_apc1">nuttx_apc1.bin:</label>
-                                <div class="input-group">
-                                    <input type="checkbox" id="check-nuttx_apc1" class="file-checkbox" checked>
-                                    <input type="text" id="file-nuttx_apc1" readonly>
-                                    <button class="btn-select-file" data-file="nuttx_apc1">选择...</button>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="file-item">
-                            <div class="file-content">
-                                <label for="check-nuttx_bth">nuttx_bth.bin:</label>
-                                <div class="input-group">
-                                    <input type="checkbox" id="check-nuttx_bth" class="file-checkbox" checked>
-                                    <input type="text" id="file-nuttx_bth" readonly>
-                                    <button class="btn-select-file" data-file="nuttx_bth">选择...</button>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="file-item">
-                            <div class="file-content">
-                                <label for="check-nuttx_bthcp">nuttx_bthcp.bin:</label>
-                                <div class="input-group">
-                                    <input type="checkbox" id="check-nuttx_bthcp" class="file-checkbox" checked>
-                                    <input type="text" id="file-nuttx_bthcp" readonly>
-                                    <button class="btn-select-file" data-file="nuttx_bthcp">选择...</button>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="file-item">
-                            <div class="file-content">
-                                <label for="check-nuttx_audio">nuttx_audio.bin:</label>
-                                <div class="input-group">
-                                    <input type="checkbox" id="check-nuttx_audio" class="file-checkbox" checked>
-                                    <input type="text" id="file-nuttx_audio" readonly>
-                                    <button class="btn-select-file" data-file="nuttx_audio">选择...</button>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="file-item">
-                            <div class="file-content">
-                                <label for="check-hifi4">nuttx_hifi.bin (HIFI4):</label>
-                                <div class="input-group">
-                                    <input type="checkbox" id="check-hifi4" class="file-checkbox" checked>
-                                    <input type="text" id="file-hifi4" readonly>
-                                    <button class="btn-select-file" data-file="hifi4">选择...</button>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="file-item">
-                            <div class="file-content">
-                                <label for="check-smf_json">smf.json (M55/M33):</label>
-                                <div class="input-group">
-                                    <input type="checkbox" id="check-smf_json" class="file-checkbox" checked>
-                                    <input type="text" id="file-smf_json" readonly>
-                                    <button class="btn-select-file" data-file="smf_json">选择...</button>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="file-item">
-                            <div class="file-content">
-                                <label for="check-vad_dll">VAD DLL:</label>
-                                <div class="input-group">
-                                    <input type="checkbox" id="check-vad_dll" class="file-checkbox" checked>
-                                    <input type="text" id="file-vad_dll" readonly>
-                                    <button class="btn-select-file" data-file="vad_dll">选择...</button>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="file-item">
-                            <div class="file-content">
-                                <label for="check-up_dll">UP DLL:</label>
-                                <div class="input-group">
-                                    <input type="checkbox" id="check-up_dll" class="file-checkbox" checked>
-                                    <input type="text" id="file-up_dll" readonly>
-                                    <button class="btn-select-file" data-file="up_dll">选择...</button>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="file-item">
-                            <div class="file-content">
-                                <label for="check-bluetooth_info">蓝牙信息:</label>
-                                <div class="input-group">
-                                    <input type="checkbox" id="check-bluetooth_info" class="file-checkbox" checked>
-                                    <small class="hint">在右侧“蓝牙信息”配置区域设置参数 →</small>
-                                </div>
+                    <div id="files-list" class="files-list">
+                        <p class="hint">正在加载烧录条目配置...</p>
+                    </div>
+                    <div class="file-item bluetooth-file-item">
+                        <div class="file-content">
+                            <label for="check-bluetooth_info">蓝牙信息:</label>
+                            <div class="input-group">
+                                <input type="checkbox" id="check-bluetooth_info" class="file-checkbox" checked>
+                                <small class="hint">在右侧“蓝牙信息”配置区域设置参数 →</small>
                             </div>
                         </div>
                     </div>
@@ -281,6 +163,27 @@
                 </section>
             </div>
         </main>
+
+        <div id="flash-config-modal" class="flash-config-modal" hidden>
+            <div id="flash-config-backdrop" class="flash-config-backdrop"></div>
+            <div class="flash-config-panel" role="dialog" aria-modal="true" aria-labelledby="flash-config-title">
+                <div class="flash-config-modal-header">
+                    <div>
+                        <h2 id="flash-config-title">🧩 烧录条目配置</h2>
+                        <small class="hint">烧录地址支持留空（按 `-M` 烧录）、`appbinary`，或填写一个/多个十六进制地址，多个地址用英文逗号分隔。</small>
+                    </div>
+                    <button id="close-flash-config" class="btn btn-secondary" type="button">✕ 关闭</button>
+                </div>
+                <div id="flash-config-editor" class="flash-config-editor">
+                    <p class="hint">正在加载配置...</p>
+                </div>
+                <div class="flash-config-modal-actions">
+                    <button id="add-flash-entry" class="btn btn-secondary" type="button">➕ 新增条目</button>
+                    <button id="reset-flash-config" class="btn btn-secondary" type="button">↺ 恢复默认</button>
+                    <button id="save-flash-config" class="btn btn-primary" type="button">💾 保存配置</button>
+                </div>
+            </div>
+        </div>
 
         <!-- 串口终端页面 -->
         <main id="terminal-page" class="tab-content">

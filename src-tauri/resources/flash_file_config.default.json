@@ -1,0 +1,142 @@
+{
+  "entries": [
+    {
+      "key": "nuttx_bl",
+      "displayName": "Bootloader",
+      "fileName": "nuttx_bl.bin",
+      "address": "",
+      "relativePaths": [
+        "rtos/nuttx",
+        "."
+      ]
+    },
+    {
+      "key": "nuttx_ota",
+      "displayName": "OTA",
+      "fileName": "nuttx_ota.bin",
+      "address": "",
+      "relativePaths": [
+        "rtos/nuttx",
+        "."
+      ]
+    },
+    {
+      "key": "nuttx_tee",
+      "displayName": "TEE",
+      "fileName": "nuttx_tee.bin",
+      "address": "",
+      "relativePaths": [
+        "rtos/nuttx",
+        "."
+      ]
+    },
+    {
+      "key": "nuttx_ap",
+      "displayName": "Application",
+      "fileName": "nuttx_ap.bin",
+      "address": "appbinary",
+      "relativePaths": [
+        "rtos/nuttx",
+        "."
+      ]
+    },
+    {
+      "key": "nuttx_apc1",
+      "displayName": "Application (C1)",
+      "fileName": "nuttx_apc1.bin",
+      "address": "",
+      "relativePaths": [
+        "rtos/nuttx",
+        "."
+      ]
+    },
+    {
+      "key": "nuttx_bth",
+      "displayName": "Bluetooth",
+      "fileName": "nuttx_bth.bin",
+      "address": "",
+      "relativePaths": [
+        "rtos/nuttx",
+        "."
+      ]
+    },
+    {
+      "key": "nuttx_audio",
+      "displayName": "Audio",
+      "fileName": "nuttx_audio.bin",
+      "address": "0x30D90000",
+      "relativePaths": [
+        "rtos/nuttx",
+        "."
+      ]
+    },
+    {
+      "key": "hifi4",
+      "displayName": "HIFI4",
+      "fileName": "nuttx_hifi.bin",
+      "address": "0x30E10000",
+      "relativePaths": [
+        "rtos/nuttx",
+        ".",
+        "prebuild/prj_0023"
+      ]
+    },
+    {
+      "key": "smf_json",
+      "displayName": "SMF JSON",
+      "fileName": "smf.json",
+      "address": "0x30FD0000,0x282FB000",
+      "relativePaths": [
+        "rtos/nuttx",
+        ".",
+        "framework/services/multimedia/smf/projects/nuttx_1700_pri_0023/json"
+      ]
+    },
+    {
+      "key": "vad_dll",
+      "displayName": "VAD DLL",
+      "fileName": "pil_algo_vad_demo.dll",
+      "address": "0x2830B000",
+      "relativePaths": [
+        "rtos/nuttx",
+        ".",
+        "framework/services/out/nx_bestbsp_bth/dll/pil_algo_vad_demo"
+      ]
+    },
+    {
+      "key": "up_dll",
+      "displayName": "UP DLL",
+      "fileName": "pil_algo_up_demo.dll",
+      "address": "0x30A10000",
+      "relativePaths": [
+        "rtos/nuttx",
+        ".",
+        "prebuild"
+      ]
+    },
+    {
+      "key": "up_dll1",
+      "displayName": "UP DLL1",
+      "fileName": "pil_algo_up1_demo.dll",
+      "address": "0x30FBA000",
+      "relativePaths": [
+        "rtos/nuttx",
+        ".",
+        "prebuild",
+        "prebuild/prj_0023"
+      ]
+    },
+    {
+      "key": "elevoc_lic",
+      "displayName": "Elevoc License",
+      "fileName": "elevoc_license.bin",
+      "address": "0x30FF4000",
+      "relativePaths": [
+        "rtos/nuttx",
+        ".",
+        "prebuild",
+        "prebuild/prj_0023"
+      ]
+    }
+  ]
+}

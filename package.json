@@ -1,6 +1,6 @@
 {
   "name": "bes-super-tool",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "BES 超级工具",
   "type": "module",
   "scripts": {

@@ -116,20 +116,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 // 文件状态存储
 let currentFiles = {
-  programmer: '',
-  nuttx_bl: '',
-  nuttx_ota: '',
-  nuttx_tee: '',
-  nuttx_ap: '',
-  nuttx_apc1: '',
-  nuttx_bth: '',
-  nuttx_bthcp: '',
-  nuttx_audio: '',
-  smf_json: '',
-  hifi4: '',
-  vad_dll: '',
-  up_dll: ''
+  programmer: ''
 };
+let flashFileConfig = { entries: [] };
 
 // 端口列表
 let availablePorts = [];
@@ -146,6 +135,8 @@ const elements = {
   selectBasePath: document.getElementById('select-base-path'),
   scanFiles: document.getElementById('scan-files'),
   selectAllFiles: document.getElementById('select-all-files'),
+  openFlashConfig: document.getElementById('open-flash-config'),
+  filesList: document.getElementById('files-list'),
   portsList: document.getElementById('ports-list'),
   startFlash: document.getElementById('start-flash'),
   stopFlash: document.getElementById('stop-flash'),
@@ -153,6 +144,13 @@ const elements = {
   clearOutput: document.getElementById('clear-output'),
   output: document.getElementById('output'),
   progressList: document.getElementById('flash-progress-list'),
+  flashConfigEditor: document.getElementById('flash-config-editor'),
+  addFlashEntry: document.getElementById('add-flash-entry'),
+  saveFlashConfig: document.getElementById('save-flash-config'),
+  resetFlashConfig: document.getElementById('reset-flash-config'),
+  flashConfigModal: document.getElementById('flash-config-modal'),
+  flashConfigBackdrop: document.getElementById('flash-config-backdrop'),
+  closeFlashConfig: document.getElementById('close-flash-config'),
   // 蓝牙信息元素
   bluetoothBtAddr: document.getElementById('bluetooth-btaddr'),
   bluetoothBleAddr: document.getElementById('bluetooth-bleaddr'),
@@ -163,24 +161,339 @@ const elements = {
   generateBleAddr: document.getElementById('generate-bleaddr')
 };
 
-const fileKeys = ['nuttx_bl', 'nuttx_ota', 'nuttx_tee', 'nuttx_ap', 'nuttx_apc1', 'nuttx_bth', 'nuttx_bthcp', 'nuttx_audio', 'smf_json', 'hifi4', 'vad_dll', 'up_dll', BLUETOOTH_INFO_KEY];
-const fileDisplayNames = {
-  nuttx_bl: 'nuttx_bl.bin',
-  nuttx_ota: 'nuttx_ota.bin',
-  nuttx_tee: 'nuttx_tee.bin',
-  nuttx_ap: 'nuttx_ap.bin',
-  nuttx_apc1: 'nuttx_apc1.bin',
-  nuttx_bth: 'nuttx_bth.bin',
-  nuttx_bthcp: 'nuttx_bthcp.bin',
-  nuttx_audio: 'nuttx_audio.bin',
-  smf_json: 'smf.json',
-  hifi4: 'nuttx_hifi.bin',
-  vad_dll: 'VAD DLL',
-  up_dll: 'UP DLL',
-  [BLUETOOTH_INFO_KEY]: '蓝牙信息'
-};
 const MAC_HEX_PATTERN = /^[0-9A-Fa-f]{12}$/;
 const DECIMAL_PATTERN = /^\d+$/;
+const FLASH_ADDRESS_SPLIT_RE = /[，,]/;
+const FLASH_FILE_CONFIG_STORAGE_KEY = 'flashFileConfig';
+
+function escapeHtml(text) {
+  return String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function normalizeFlashEntry(entry, index = 0) {
+  const rawDisplayName = String(entry?.displayName ?? entry?.name ?? entry?.fileName ?? '').trim();
+  const rawFileName = String(entry?.fileName ?? entry?.name ?? '').trim();
+  const displayName = rawDisplayName || rawFileName || `image_${index + 1}`;
+  const fileName = rawFileName || `image_${index + 1}.bin`;
+  const rawKey = String(entry?.key ?? rawFileName).trim().toLowerCase();
+  const normalizedKey = rawKey
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    || `flash_item_${index + 1}`;
+
+  return {
+    key: normalizedKey,
+    displayName,
+    fileName,
+    address: String(entry?.address ?? '').trim(),
+    relativePaths: (Array.isArray(entry?.relativePaths) ? entry.relativePaths : String(entry?.relativePaths ?? '')
+      .split(/\r?\n/))
+      .map(path => String(path ?? '').replace(/\\/g, '/').trim())
+      .filter(Boolean)
+  };
+}
+
+function normalizeFlashEntries(entries) {
+  const usedKeys = new Set();
+  return (Array.isArray(entries) ? entries : []).map((entry, index) => {
+    const normalized = normalizeFlashEntry(entry, index);
+    let nextKey = normalized.key;
+    let suffix = 2;
+    while (usedKeys.has(nextKey)) {
+      nextKey = `${normalized.key}_${suffix}`;
+      suffix += 1;
+    }
+    usedKeys.add(nextKey);
+    normalized.key = nextKey;
+    return normalized;
+  });
+}
+
+function getFlashFileEntries() {
+  return Array.isArray(flashFileConfig.entries) ? flashFileConfig.entries : [];
+}
+
+function getFlashFileKeys() {
+  return getFlashFileEntries().map(entry => entry.key);
+}
+
+function getSelectableFileKeys() {
+  return [...getFlashFileKeys(), BLUETOOTH_INFO_KEY];
+}
+
+function getFileDisplayName(name) {
+  const normalized = normalizeFileKey(name);
+  if (normalized === BLUETOOTH_INFO_KEY) {
+    return '蓝牙信息';
+  }
+  const entry = getFlashFileEntries().find(item => item.key === normalized);
+  return entry?.displayName || entry?.fileName || normalized;
+}
+
+function syncCurrentFilesWithConfig() {
+  const nextFiles = {
+    programmer: currentFiles.programmer || ''
+  };
+
+  getFlashFileEntries().forEach(entry => {
+    nextFiles[entry.key] = currentFiles[entry.key] || '';
+  });
+
+  currentFiles = nextFiles;
+}
+
+function captureCheckboxState() {
+  const state = {};
+  getSelectableFileKeys().forEach(name => {
+    const checkbox = getFileCheckbox(name);
+    if (checkbox) {
+      state[name] = checkbox.checked;
+    }
+  });
+  return state;
+}
+
+function renderFlashFileList(checkboxState = {}) {
+  if (!elements.filesList) {
+    return;
+  }
+
+  const entries = getFlashFileEntries();
+  if (entries.length === 0) {
+    elements.filesList.innerHTML = '<p class="hint">暂无烧录条目，请先在右侧新增并保存配置。</p>';
+    updateSelectAllFilesButton();
+    return;
+  }
+
+  elements.filesList.innerHTML = entries.map(entry => `
+    <div class="file-item">
+      <div class="file-content">
+        <label for="check-${escapeHtml(entry.key)}">${escapeHtml(entry.displayName || entry.fileName)}:</label>
+        <div class="input-group">
+          <input type="checkbox" id="check-${escapeHtml(entry.key)}" class="file-checkbox" ${checkboxState[entry.key] !== false ? 'checked' : ''}>
+          <input type="text" id="file-${escapeHtml(entry.key)}" readonly>
+          <button class="btn-select-file" data-file="${escapeHtml(entry.key)}">选择...</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  updateFileInputs();
+  updateSelectAllFilesButton();
+}
+
+function renderFlashConfigEditor() {
+  if (!elements.flashConfigEditor) {
+    return;
+  }
+
+  const entries = getFlashFileEntries();
+  if (entries.length === 0) {
+    elements.flashConfigEditor.innerHTML = '<p class="hint">暂无配置，请新增烧录条目。</p>';
+    return;
+  }
+
+  elements.flashConfigEditor.innerHTML = entries.map((entry, index) => `
+    <div class="flash-config-row" data-index="${index}">
+      <div class="flash-config-row-top">
+        <div class="flash-config-field">
+          <label>显示名称</label>
+          <input
+            type="text"
+            data-field="displayName"
+            value="${escapeHtml(entry.displayName || '')}"
+            placeholder="例如: VAD DLL"
+          >
+        </div>
+        <div class="flash-config-field">
+          <label>烧录文件名</label>
+          <input
+            type="text"
+            data-field="fileName"
+            value="${escapeHtml(entry.fileName)}"
+            placeholder="例如: nuttx_audio.bin"
+          >
+        </div>
+        <div class="flash-config-field">
+          <label>烧录地址</label>
+          <input
+            type="text"
+            data-field="address"
+            value="${escapeHtml(entry.address || '')}"
+            placeholder="例如: 0x30D90000"
+          >
+        </div>
+        <button class="btn btn-danger flash-config-remove" type="button" data-index="${index}">删除</button>
+      </div>
+      <div class="flash-config-row-bottom">
+        <div class="flash-config-field flash-config-field-paths">
+          <label>相对搜索路径</label>
+          <textarea
+            data-field="relativePaths"
+            rows="3"
+            placeholder="每行一个，例如:&#10;rtos/nuttx&#10;framework/services/out/nx_bestbsp_bth/dll/pil_algo_vad_demo"
+          >${escapeHtml((entry.relativePaths || []).join('\n'))}</textarea>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function openFlashConfigModal() {
+  if (!elements.flashConfigModal) {
+    return;
+  }
+  elements.flashConfigModal.hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+
+function closeFlashConfigModal() {
+  if (!elements.flashConfigModal) {
+    return;
+  }
+  elements.flashConfigModal.hidden = true;
+  document.body.style.overflow = '';
+}
+
+function collectFlashConfigEntriesFromEditor() {
+  if (!elements.flashConfigEditor) {
+    return [];
+  }
+
+  const rows = Array.from(elements.flashConfigEditor.querySelectorAll('.flash-config-row'));
+  return rows.map((row, index) => {
+    const existing = getFlashFileEntries()[index] || {};
+    return {
+      key: existing.key,
+      displayName: row.querySelector('[data-field="displayName"]')?.value?.trim() || '',
+      fileName: row.querySelector('[data-field="fileName"]')?.value?.trim() || '',
+      address: row.querySelector('[data-field="address"]')?.value?.trim() || '',
+      relativePaths: row.querySelector('[data-field="relativePaths"]')?.value?.split(/\r?\n/).map(path => path.trim()).filter(Boolean) || []
+    };
+  });
+}
+
+function applyFlashConfig(config, options = {}) {
+  const { preserveCheckboxState = true } = options;
+  const checkboxState = preserveCheckboxState ? captureCheckboxState() : {};
+
+  flashFileConfig = {
+    entries: normalizeFlashEntries(config?.entries || [])
+  };
+  syncCurrentFilesWithConfig();
+  renderFlashConfigEditor();
+  renderFlashFileList(checkboxState);
+}
+
+async function ensureFlashConfigReady() {
+  if (getFlashFileEntries().length > 0) {
+    return true;
+  }
+
+  const loaded = await loadFlashConfig();
+  if (loaded && getFlashFileEntries().length > 0) {
+    return true;
+  }
+
+  try {
+    const resetConfig = await ipcRenderer.invoke('reset-flash-file-config');
+    applyFlashConfig(resetConfig, { preserveCheckboxState: false });
+    localStorage.setItem(FLASH_FILE_CONFIG_STORAGE_KEY, JSON.stringify(resetConfig));
+    saveFilePaths();
+    if (getFlashFileEntries().length > 0) {
+      addOutput('⚠️ 烧录配置为空，已自动恢复默认配置', 'warning');
+      return true;
+    }
+  } catch (err) {
+    addOutput(`❌ 自动恢复默认配置失败: ${getErrorMessage(err)}`, 'error');
+  }
+
+  return false;
+}
+
+async function prepareFlashConfigForAction(options = {}) {
+  const { ensureReady = true } = options;
+  if (ensureReady) {
+    const ready = await ensureFlashConfigReady();
+    if (!ready) {
+      addOutput('❌ 当前烧录配置不可用，无法继续操作', 'error');
+      return false;
+    }
+  }
+
+  return saveFlashConfig(false);
+}
+
+function parseFlashAddress(addressText) {
+  const normalized = String(addressText || '').trim();
+  if (!normalized) {
+    return { mode: 'memory', addresses: [] };
+  }
+  if (normalized.toLowerCase() === 'appbinary') {
+    return { mode: 'appbinary', addresses: [] };
+  }
+
+  const addresses = normalized.split(FLASH_ADDRESS_SPLIT_RE)
+    .map(item => item.trim())
+    .filter(Boolean);
+
+  if (addresses.length === 0) {
+    return { mode: 'memory', addresses: [] };
+  }
+
+  return { mode: 'address', addresses };
+}
+
+function validateFlashConfigEntries(entries) {
+  const errors = [];
+  const normalized = normalizeFlashEntries(entries);
+
+  normalized.forEach((entry, index) => {
+    if (!entry.displayName.trim()) {
+      errors.push(`第 ${index + 1} 行的显示名称不能为空`);
+    }
+    if (!entry.fileName.trim()) {
+      errors.push(`第 ${index + 1} 行的烧录文件名不能为空`);
+    }
+
+    if (!Array.isArray(entry.relativePaths) || entry.relativePaths.length === 0) {
+      errors.push(`第 ${index + 1} 行至少需要一个相对搜索路径`);
+    }
+
+    const parsed = parseFlashAddress(entry.address);
+    if (parsed.mode === 'address') {
+      parsed.addresses.forEach(addr => {
+        if (!/^0x[0-9a-fA-F]+$/.test(addr)) {
+          errors.push(`第 ${index + 1} 行的烧录地址格式无效: ${addr}`);
+        }
+      });
+    }
+  });
+
+  return { valid: errors.length === 0, errors, entries: normalized };
+}
+
+function buildFlashArgsForEntry(args, entry, filePath) {
+  const parsed = parseFlashAddress(entry.address);
+  if (parsed.mode === 'appbinary') {
+    args.push('-M', '--appbinary', filePath);
+    return;
+  }
+
+  if (parsed.mode === 'address') {
+    parsed.addresses.forEach(address => {
+      args.push('--addr', address, filePath);
+    });
+    return;
+  }
+
+  args.push('-M', filePath);
+}
 
 function normalizeFileKey(name) {
   if (name === LEGACY_FACTORY_INFO_KEY) {
@@ -196,7 +509,7 @@ function getFileCheckbox(name) {
 }
 
 function forEachFileCheckbox(callback) {
-  fileKeys.forEach(name => {
+  getSelectableFileKeys().forEach(name => {
     const checkbox = getFileCheckbox(name);
     if (checkbox) {
       callback(name, checkbox);
@@ -259,10 +572,29 @@ elements.scanFiles.addEventListener('click', async () => {
     return;
   }
 
+  if (elements.scanFiles.disabled) {
+    return;
+  }
+
+  elements.scanFiles.disabled = true;
+
   try {
+    const configSaved = await prepareFlashConfigForAction({ ensureReady: true });
+    if (!configSaved) {
+      return;
+    }
+
     addOutput('🔍 开始扫描文件...', 'info');
     const files = await ipcRenderer.invoke('scan-bin-files', basePath);
-    currentFiles = files;
+    currentFiles = {
+      ...currentFiles,
+      ...files
+    };
+    syncCurrentFilesWithConfig();
+
+    const foundCount = Object.entries(files || {})
+      .filter(([key, value]) => key !== 'programmer' && Boolean(value))
+      .length;
     
     // 更新输入框显示
     updateFileInputs();
@@ -274,9 +606,15 @@ elements.scanFiles.addEventListener('click', async () => {
     // 保存文件路径到 localStorage
     saveFilePaths();
     
-    addOutput('✅ 文件扫描完成', 'success');
+    if (foundCount === 0) {
+      addOutput('⚠️ 扫描完成，但未找到匹配文件。请检查配置中的文件名与相对搜索路径。', 'warning');
+    } else {
+      addOutput(`✅ 文件扫描完成，找到 ${foundCount} 个文件`, 'success');
+    }
   } catch (err) {
     addOutput(`❌ 文件扫描失败: ${err.message || err}`, 'error');
+  } finally {
+    elements.scanFiles.disabled = false;
   }
 });
 
@@ -298,27 +636,150 @@ if (elements.clearOutput) {
   });
 }
 
-// 手动选择文件
-document.querySelectorAll('.btn-select-file').forEach(btn => {
-  btn.addEventListener('click', async (e) => {
+if (elements.openFlashConfig) {
+  elements.openFlashConfig.addEventListener('click', () => {
+    renderFlashConfigEditor();
+    openFlashConfigModal();
+  });
+}
+
+if (elements.closeFlashConfig) {
+  elements.closeFlashConfig.addEventListener('click', () => {
+    closeFlashConfigModal();
+  });
+}
+
+if (elements.flashConfigBackdrop) {
+  elements.flashConfigBackdrop.addEventListener('click', () => {
+    closeFlashConfigModal();
+  });
+}
+
+document.addEventListener('click', async (event) => {
+  const selectFileButton = event.target.closest('.btn-select-file');
+  if (selectFileButton) {
     try {
-      const fileKey = e.target.dataset.file;
+      const fileKey = selectFileButton.dataset.file;
       const filePath = await ipcRenderer.invoke('select-file');
-      
+
       if (filePath) {
         currentFiles[fileKey] = filePath;
         updateFileInputs();
-        
-        // 保存文件路径到 localStorage
         saveFilePaths();
-        
-        addOutput(`✅ 已选择 ${fileKey}: ${basename(filePath)}`, 'info');
+        addOutput(`✅ 已选择 ${getFileDisplayName(fileKey)}: ${basename(filePath)}`, 'info');
       }
     } catch (err) {
       addOutput(`❌ 选择文件失败: ${err.message || err}`, 'error');
     }
-  });
+    return;
+  }
+
+  const removeButton = event.target.closest('.flash-config-remove');
+  if (removeButton) {
+    const index = Number(removeButton.dataset.index);
+    if (Number.isInteger(index)) {
+      const nextEntries = getFlashFileEntries().filter((_entry, entryIndex) => entryIndex !== index);
+      applyFlashConfig({ entries: nextEntries });
+      saveFilePaths();
+    }
+  }
 });
+
+document.addEventListener('change', (event) => {
+  if (event.target.classList?.contains('file-checkbox')) {
+    saveFilePaths();
+    updateSelectAllFilesButton();
+  }
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && elements.flashConfigModal && !elements.flashConfigModal.hidden) {
+    closeFlashConfigModal();
+  }
+});
+
+if (elements.addFlashEntry) {
+  elements.addFlashEntry.addEventListener('click', () => {
+      const nextEntries = [
+      ...collectFlashConfigEntriesFromEditor(),
+      { displayName: '新烧录项', fileName: 'new_image.bin', address: '0x30000000', relativePaths: ['.'] }
+    ];
+    applyFlashConfig({ entries: nextEntries });
+  });
+}
+
+async function saveFlashConfig(showSuccessMessage = true) {
+  const validation = validateFlashConfigEntries(collectFlashConfigEntriesFromEditor());
+  if (!validation.valid) {
+    validation.errors.forEach(message => addOutput(`❌ ${message}`, 'error'));
+    return false;
+  }
+
+  try {
+    const savedConfig = await ipcRenderer.invoke('save-flash-file-config', {
+      config: { entries: validation.entries }
+    });
+    applyFlashConfig(savedConfig);
+    localStorage.setItem(FLASH_FILE_CONFIG_STORAGE_KEY, JSON.stringify(savedConfig));
+    saveFilePaths();
+    if (showSuccessMessage) {
+      addOutput(`✅ 已保存 ${savedConfig.entries.length} 个烧录条目配置`, 'success');
+    }
+    return true;
+  } catch (err) {
+    addOutput(`❌ 保存烧录配置失败: ${getErrorMessage(err)}`, 'error');
+    return false;
+  }
+}
+
+if (elements.saveFlashConfig) {
+  elements.saveFlashConfig.addEventListener('click', async () => {
+    await saveFlashConfig(true);
+  });
+}
+
+if (elements.resetFlashConfig) {
+  elements.resetFlashConfig.addEventListener('click', async () => {
+    try {
+      const config = await ipcRenderer.invoke('reset-flash-file-config');
+      applyFlashConfig(config, { preserveCheckboxState: false });
+      localStorage.setItem(FLASH_FILE_CONFIG_STORAGE_KEY, JSON.stringify(config));
+      saveFilePaths();
+      addOutput('↺ 已恢复默认烧录配置', 'info');
+    } catch (err) {
+      addOutput(`❌ 恢复默认配置失败: ${getErrorMessage(err)}`, 'error');
+    }
+  });
+}
+
+async function loadFlashConfig() {
+  try {
+    const config = await ipcRenderer.invoke('get-flash-file-config');
+    applyFlashConfig(config, { preserveCheckboxState: false });
+    if (getFlashFileEntries().length === 0) {
+      throw new Error('读取到的烧录配置为空');
+    }
+    localStorage.setItem(FLASH_FILE_CONFIG_STORAGE_KEY, JSON.stringify(config));
+    return true;
+  } catch (err) {
+    const cached = localStorage.getItem(FLASH_FILE_CONFIG_STORAGE_KEY);
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        applyFlashConfig(parsed, { preserveCheckboxState: false });
+        if (getFlashFileEntries().length > 0) {
+          addOutput('⚠️ 读取配置文件失败，已使用本地缓存配置', 'warning');
+          return true;
+        }
+      } catch (parseErr) {
+        console.error('解析本地缓存烧录配置失败:', parseErr);
+      }
+    }
+    addOutput(`❌ 读取烧录配置失败: ${getErrorMessage(err)}`, 'error');
+    applyFlashConfig({ entries: [] }, { preserveCheckboxState: false });
+    return false;
+  }
+}
 
 // 更新文件输入框显示
 function updateFileInputs() {
@@ -491,6 +952,8 @@ function restoreFilePaths() {
           restoredCount++;
         }
       });
+
+      syncCurrentFilesWithConfig();
       
       updateFileInputs();
       
@@ -650,7 +1113,7 @@ function collectFlashSelection() {
     if (hasFilePath(filePath)) {
       enabledFiles[name] = filePath;
     } else {
-      missingFiles.push(fileDisplayNames[name] || name);
+      missingFiles.push(getFileDisplayName(name));
     }
   });
 
@@ -681,48 +1144,24 @@ function collectValidatedFlashSelection() {
   return selection;
 }
 
-function buildFlashArgsForPort(port, programmerPath, enabledFiles, bluetoothInfoEnabled) {
+function buildFlashArgsForPort(port, programmerPath, enabledFiles, bluetoothInfoEnabled, fileEntries = getFlashFileEntries()) {
   const args = [port, programmerPath];
 
-  if (hasFilePath(enabledFiles.nuttx_bl)) {
-    args.push('-M', enabledFiles.nuttx_bl);
-  }
+  const selectedEntries = fileEntries.filter(entry => hasFilePath(enabledFiles[entry.key]));
 
-  args.push('--set-dual-chip', '1');
-
-  ['nuttx_ota', 'nuttx_tee', 'nuttx_apc1', 'nuttx_bth', 'nuttx_bthcp'].forEach(img => {
-    if (hasFilePath(enabledFiles[img])) {
-      args.push('-M', enabledFiles[img]);
-    }
-  });
-
-  if (hasFilePath(enabledFiles.nuttx_ap)) {
-    args.push('-M', '--appbinary', enabledFiles.nuttx_ap);
-  }
-
-  if (hasFilePath(enabledFiles.nuttx_audio)) {
-    args.push('--addr', '0x30D90000', enabledFiles.nuttx_audio);
-  }
-
-  if (hasFilePath(enabledFiles.hifi4)) {
-    args.push('--addr', '0x30E10000', enabledFiles.hifi4);
+  if (selectedEntries.length > 0) {
+    const [firstEntry, ...restEntries] = selectedEntries;
+    buildFlashArgsForEntry(args, firstEntry, enabledFiles[firstEntry.key]);
+    args.push('--set-dual-chip', '1');
+    restEntries.forEach(entry => {
+      buildFlashArgsForEntry(args, entry, enabledFiles[entry.key]);
+    });
+  } else {
+    args.push('--set-dual-chip', '1');
   }
 
   if (bluetoothInfoEnabled) {
     args.push(...getBluetoothInfoArgs());
-  }
-
-  if (hasFilePath(enabledFiles.smf_json)) {
-    args.push('--addr', '0x30FD0000', enabledFiles.smf_json);
-    args.push('--addr', '0x282FB000', enabledFiles.smf_json);
-  }
-
-  if (hasFilePath(enabledFiles.vad_dll)) {
-    args.push('--addr', '0x2830B000', enabledFiles.vad_dll);
-  }
-
-  if (hasFilePath(enabledFiles.up_dll)) {
-    args.push('--addr', '0x30FAA000', enabledFiles.up_dll);
   }
 
   args.push('--pgm-rate', '2000000');
@@ -900,7 +1339,12 @@ function markAllProgressStopped(message = '已手动终止') {
 }
 
 // 预览命令
-elements.dryRun.addEventListener('click', () => {
+elements.dryRun.addEventListener('click', async () => {
+  const configSaved = await prepareFlashConfigForAction({ ensureReady: true });
+  if (!configSaved) {
+    return;
+  }
+
   if (selectedPorts.length === 0) {
     addOutput('❌ 请先选择串口', 'error');
     return;
@@ -923,7 +1367,8 @@ elements.dryRun.addEventListener('click', () => {
       port,
       currentFiles.programmer,
       selection.enabledFiles,
-      selection.bluetoothInfoEnabled
+      selection.bluetoothInfoEnabled,
+      getFlashFileEntries()
     );
     addOutput(`[端口 ${port}] dldtool.exe ${args.map(formatCommandArg).join(' ')}`, 'command');
   });
@@ -931,6 +1376,11 @@ elements.dryRun.addEventListener('click', () => {
 
 // 开始烧录
 elements.startFlash.addEventListener('click', async () => {
+  const configSaved = await prepareFlashConfigForAction({ ensureReady: true });
+  if (!configSaved) {
+    return;
+  }
+
   if (selectedPorts.length === 0) {
     addOutput('❌ 请先选择串口', 'error');
     return;
@@ -995,6 +1445,7 @@ elements.startFlash.addEventListener('click', async () => {
       ports: selectedPorts,
       programmer: currentFiles.programmer,
       files: selection.enabledFiles,
+      fileEntries: getFlashFileEntries(),
       bluetoothInfo: selection.bluetoothInfoEnabled ? getBluetoothInfoArgs() : null
     });
 
@@ -1128,6 +1579,8 @@ function addOutput(text, type = 'output') {
 async function initializeApp() {
   addOutput('🎉 BES 超级工具已启动', 'success');
   addOutput('版本: 2.1.2 (Tauri 2)', 'info');
+
+  await loadFlashConfig();
   
   // 恢复上次的文件路径
   const filesRestored = restoreFilePaths();
