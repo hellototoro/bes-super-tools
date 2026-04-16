@@ -976,6 +976,7 @@ main#adb-page.active {
 
 .port-select,
 .baudrate-select,
+.baudrate-input,
 #term-databits,
 #term-stopbits,
 #term-parity {
@@ -993,6 +994,10 @@ main#adb-page.active {
 
 .baudrate-select {
     min-width: 120px;
+}
+
+.baudrate-input {
+    width: 140px;
 }
 
 .checkbox-label {

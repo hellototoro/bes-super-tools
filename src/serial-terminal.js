@@ -69,6 +69,8 @@ let activeFilter = {
   keyword: '',
   caseSensitive: false
 };
+const CUSTOM_BAUDRATE_VALUE = '__custom__';
+const MAX_BAUDRATE = 4294967295;
 
 // 默认配置
 const DEFAULT_CONFIG = {
@@ -84,12 +86,99 @@ const DEFAULT_CONFIG = {
   logFilterEnabled: false
 };
 
+function normalizeBaudrateValue(value) {
+  return String(value ?? '').trim();
+}
+
+function isPresetBaudrate(value) {
+  const normalized = normalizeBaudrateValue(value);
+  if (!termElements?.baudrate) {
+    return false;
+  }
+
+  return Array.from(termElements.baudrate.options).some((option) => option.value === normalized);
+}
+
+function syncBaudrateCustomUi(preferredValue = '') {
+  if (!termElements?.baudrate || !termElements?.baudrateCustom) {
+    return;
+  }
+
+  const isCustom = termElements.baudrate.value === CUSTOM_BAUDRATE_VALUE;
+  termElements.baudrateCustom.style.display = isCustom ? 'inline-block' : 'none';
+  termElements.baudrateCustom.disabled = isConnected || !isCustom;
+
+  if (isCustom) {
+    const normalized = normalizeBaudrateValue(preferredValue || termElements.baudrateCustom.value);
+    if (normalized) {
+      termElements.baudrateCustom.value = normalized;
+    }
+  }
+}
+
+function applySavedBaudrate(value) {
+  if (!termElements?.baudrate || !termElements?.baudrateCustom) {
+    return;
+  }
+
+  const normalized = normalizeBaudrateValue(value);
+  if (normalized && isPresetBaudrate(normalized) && normalized !== CUSTOM_BAUDRATE_VALUE) {
+    termElements.baudrate.value = normalized;
+    termElements.baudrateCustom.value = '';
+    syncBaudrateCustomUi();
+    return;
+  }
+
+  termElements.baudrate.value = CUSTOM_BAUDRATE_VALUE;
+  termElements.baudrateCustom.value = normalized || '';
+  syncBaudrateCustomUi(normalized);
+}
+
+function getBaudrateValue() {
+  if (!termElements?.baudrate) {
+    return '';
+  }
+
+  if (termElements.baudrate.value === CUSTOM_BAUDRATE_VALUE) {
+    return normalizeBaudrateValue(termElements.baudrateCustom?.value);
+  }
+
+  return normalizeBaudrateValue(termElements.baudrate.value);
+}
+
+function parseBaudrateValue(rawValue) {
+  const normalized = normalizeBaudrateValue(rawValue);
+  if (!/^\d+$/.test(normalized)) {
+    return null;
+  }
+
+  const parsed = Number(normalized);
+  if (!Number.isInteger(parsed) || parsed <= 0 || parsed > MAX_BAUDRATE) {
+    return null;
+  }
+
+  return parsed;
+}
+
+function isEditableTarget(target) {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+
+  if (target.isContentEditable) {
+    return true;
+  }
+
+  const tagName = target.tagName;
+  return tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT';
+}
+
 // 保存终端配置
 function saveTerminalConfig() {
   if (!termElements) return;
   
   const config = {
-    baudrate: termElements.baudrate.value,
+    baudrate: getBaudrateValue(),
     databits: termElements.databits.value,
     stopbits: termElements.stopbits.value,
     parity: termElements.parity.value,
@@ -119,7 +208,11 @@ function restoreTerminalConfig() {
     const config = JSON.parse(savedConfig);
     
     // 恢复串口配置
-    if (config.baudrate) termElements.baudrate.value = config.baudrate;
+    if (config.baudrate) {
+      applySavedBaudrate(config.baudrate);
+    } else {
+      applySavedBaudrate(DEFAULT_CONFIG.baudrate);
+    }
     if (config.databits) termElements.databits.value = config.databits;
     if (config.stopbits) termElements.stopbits.value = config.stopbits;
     if (config.parity) termElements.parity.value = config.parity;
@@ -344,6 +437,9 @@ function syncTerminalConnectionUi() {
   termElements.disconnect.disabled = !isConnected;
   termElements.portSelect.disabled = isConnected;
   termElements.baudrate.disabled = isConnected;
+  if (termElements.baudrateCustom) {
+    termElements.baudrateCustom.disabled = isConnected || termElements.baudrate.value !== CUSTOM_BAUDRATE_VALUE;
+  }
   termElements.databits.disabled = isConnected;
   termElements.stopbits.disabled = isConnected;
   termElements.parity.disabled = isConnected;
@@ -397,6 +493,7 @@ function initTerminal() {
   termElements = {
     portSelect: document.getElementById('term-port'),
     baudrate: document.getElementById('term-baudrate'),
+    baudrateCustom: document.getElementById('term-baudrate-custom'),
     databits: document.getElementById('term-databits'),
     stopbits: document.getElementById('term-stopbits'),
     parity: document.getElementById('term-parity'),
@@ -510,9 +607,9 @@ function initTerminal() {
     }
     
     if (e.ctrlKey && e.key === 'c') {
-      // 如果焦点在搜索输入框，让浏览器处理默认的复制行为
-      if (document.activeElement === searchElements?.searchInput) {
-        return; // 不拦截，让输入框的原生复制功能工作
+      // 可编辑控件内使用浏览器原生复制，避免误拦截表单输入
+      if (isEditableTarget(document.activeElement)) {
+        return;
       }
       
       // 使用 hasSelection 检查是否有选中文本
@@ -548,10 +645,9 @@ function initTerminal() {
     }
     
     if (e.ctrlKey && e.key === 'v') {
-      // 如果焦点在搜索输入框或发送输入框，让浏览器处理默认的粘贴行为
-      if (document.activeElement === searchElements?.searchInput ||
-          document.activeElement === termElements?.sendInput) {
-        return; // 不拦截，让输入框的原生粘贴功能工作
+      // 可编辑控件内使用浏览器原生粘贴，避免终端接管 Ctrl+V
+      if (isEditableTarget(document.activeElement)) {
+        return;
       }
       
       e.preventDefault();
@@ -712,6 +808,14 @@ function bindEvents() {
     syncTerminalConnectionUi();
   });
 
+  termElements.baudrate.addEventListener('change', () => {
+    syncBaudrateCustomUi();
+    saveTerminalConfig();
+  });
+
+  termElements.baudrateCustom.addEventListener('input', saveTerminalConfig);
+  termElements.baudrateCustom.addEventListener('change', saveTerminalConfig);
+
   // 扫描串口
   termElements.scanPorts.addEventListener('click', async () => {
     await window.commonUtils.scanPortsWithHandlers({
@@ -737,9 +841,18 @@ function bindEvents() {
       return;
     }
     
+    const baudRate = parseBaudrateValue(getBaudrateValue());
+    if (!baudRate) {
+      if (term) term.writeln('\x1b[31m❌ 请输入有效的波特率（1 - 4294967295 的正整数）\x1b[0m');
+      termElements.baudrate.value = CUSTOM_BAUDRATE_VALUE;
+      syncBaudrateCustomUi();
+      termElements.baudrateCustom?.focus();
+      return;
+    }
+
     const config = {
       port: port,
-      baudRate: parseInt(termElements.baudrate.value),
+      baudRate,
       dataBits: parseInt(termElements.databits.value),
       stopBits: parseInt(termElements.stopbits.value),
       parity: termElements.parity.value
@@ -946,7 +1059,6 @@ function bindEvents() {
   });
   
   // 监听所有配置项的变化，自动保存
-  termElements.baudrate.addEventListener('change', saveTerminalConfig);
   termElements.databits.addEventListener('change', saveTerminalConfig);
   termElements.stopbits.addEventListener('change', saveTerminalConfig);
   termElements.parity.addEventListener('change', saveTerminalConfig);
