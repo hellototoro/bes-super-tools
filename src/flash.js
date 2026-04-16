@@ -495,6 +495,12 @@ function buildFlashArgsForEntry(args, entry, filePath) {
   args.push('-M', filePath);
 }
 
+function shouldFlashEntryBeforeDualChip(entry) {
+  const key = String(entry?.key || '').trim().toLowerCase();
+  const fileName = String(entry?.fileName || '').trim().toLowerCase();
+  return key === 'nuttx_bl' || fileName === 'nuttx_bl.bin';
+}
+
 function normalizeFileKey(name) {
   if (name === LEGACY_FACTORY_INFO_KEY) {
     return BLUETOOTH_INFO_KEY;
@@ -1148,17 +1154,20 @@ function buildFlashArgsForPort(port, programmerPath, enabledFiles, bluetoothInfo
   const args = [port, programmerPath];
 
   const selectedEntries = fileEntries.filter(entry => hasFilePath(enabledFiles[entry.key]));
+  const preDualEntries = selectedEntries.filter(shouldFlashEntryBeforeDualChip);
+  const postDualEntries = selectedEntries.filter(entry => !shouldFlashEntryBeforeDualChip(entry));
 
-  if (selectedEntries.length > 0) {
-    const [firstEntry, ...restEntries] = selectedEntries;
-    buildFlashArgsForEntry(args, firstEntry, enabledFiles[firstEntry.key]);
-    args.push('--set-dual-chip', '1');
-    restEntries.forEach(entry => {
-      buildFlashArgsForEntry(args, entry, enabledFiles[entry.key]);
-    });
-  } else {
+  preDualEntries.forEach(entry => {
+    buildFlashArgsForEntry(args, entry, enabledFiles[entry.key]);
+  });
+
+  if (postDualEntries.length > 0 || bluetoothInfoEnabled) {
     args.push('--set-dual-chip', '1');
   }
+
+  postDualEntries.forEach(entry => {
+    buildFlashArgsForEntry(args, entry, enabledFiles[entry.key]);
+  });
 
   if (bluetoothInfoEnabled) {
     args.push(...getBluetoothInfoArgs());

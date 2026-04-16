@@ -348,6 +348,34 @@ fn split_flash_addresses(address_text: &str) -> Vec<String> {
         .collect()
 }
 
+fn should_flash_before_dual_chip(entry: &FlashFileEntry) -> bool {
+    entry.key.eq_ignore_ascii_case("nuttx_bl")
+        || entry.file_name.eq_ignore_ascii_case("nuttx_bl.bin")
+}
+
+fn append_flash_args_for_entry(args: &mut Vec<String>, entry: &FlashFileEntry, path: &str) {
+    let address = entry.address.trim();
+    if address.eq_ignore_ascii_case("appbinary") {
+        args.push("-M".to_string());
+        args.push("--appbinary".to_string());
+        args.push(path.to_string());
+        return;
+    }
+
+    let addresses = split_flash_addresses(address);
+    if addresses.is_empty() {
+        args.push("-M".to_string());
+        args.push(path.to_string());
+        return;
+    }
+
+    for addr in addresses {
+        args.push("--addr".to_string());
+        args.push(addr);
+        args.push(path.to_string());
+    }
+}
+
 // Scan candidate construction and strategy
 fn candidate_from_relative_path(base: &Path, relative_path: &str, file_name: &str) -> Option<PathBuf> {
     let normalized = relative_path.replace('\\', "/");
@@ -1091,55 +1119,31 @@ fn run_flash_for_port(
         })
         .collect();
 
-    if let Some((first_entry, first_path)) = selected_entries.first() {
-        let address = first_entry.address.trim();
-        if address.eq_ignore_ascii_case("appbinary") {
-            args.push("-M".to_string());
-            args.push("--appbinary".to_string());
-            args.push(first_path.clone());
-        } else {
-            let addresses = split_flash_addresses(address);
-            if addresses.is_empty() {
-                args.push("-M".to_string());
-                args.push(first_path.clone());
-            } else {
-                for addr in addresses {
-                    args.push("--addr".to_string());
-                    args.push(addr);
-                    args.push(first_path.clone());
-                }
-            }
-        }
+    for (entry, path) in selected_entries
+        .iter()
+        .filter(|(entry, _)| should_flash_before_dual_chip(entry))
+    {
+        append_flash_args_for_entry(&mut args, entry, path);
     }
 
-    args.push("--set-dual-chip".to_string());
-    args.push("1".to_string());
+    let has_post_dual_entries = selected_entries
+        .iter()
+        .any(|(entry, _)| !should_flash_before_dual_chip(entry));
+    let has_bluetooth_info = config
+        .bluetooth_info
+        .as_ref()
+        .is_some_and(|items| !items.is_empty());
 
-    for (index, (entry, path)) in selected_entries.iter().enumerate() {
-        if index == 0 {
-            continue;
-        }
+    if has_post_dual_entries || has_bluetooth_info {
+        args.push("--set-dual-chip".to_string());
+        args.push("1".to_string());
+    }
 
-        let address = entry.address.trim();
-        if address.eq_ignore_ascii_case("appbinary") {
-            args.push("-M".to_string());
-            args.push("--appbinary".to_string());
-            args.push(path.clone());
-            continue;
-        }
-
-        let addresses = split_flash_addresses(address);
-        if addresses.is_empty() {
-            args.push("-M".to_string());
-            args.push(path.clone());
-            continue;
-        }
-
-        for addr in addresses {
-            args.push("--addr".to_string());
-            args.push(addr);
-            args.push(path.clone());
-        }
+    for (entry, path) in selected_entries
+        .iter()
+        .filter(|(entry, _)| !should_flash_before_dual_chip(entry))
+    {
+        append_flash_args_for_entry(&mut args, entry, path);
     }
 
     if let Some(bluetooth_info) = config.bluetooth_info.as_ref() {
